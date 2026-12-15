@@ -1,0 +1,44 @@
+﻿name: Build Unsigned iOS IPA
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build-ipa:
+    runs-on: macos-14
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode Project
+        run: xcodegen generate
+
+      - name: Build Unsigned Archive
+        run: |
+          xcodebuild -project PMDSkyHelper.xcodeproj \
+            -scheme PMDSkyHelper \
+            -configuration Release \
+            -sdk iphoneos \
+            -archivePath $RUNNER_TEMP/PMDSkyHelper.xcarchive \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO \
+            archive
+
+      - name: Package Unsigned IPA
+        run: |
+          mkdir -p $RUNNER_TEMP/Payload
+          cp -r $RUNNER_TEMP/PMDSkyHelper.xcarchive/Products/Applications/PMDSkyHelper.app $RUNNER_TEMP/Payload/
+          cd $RUNNER_TEMP
+          zip -r PMDSkyHelper-unsigned.ipa Payload
+
+      - name: Upload IPA Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: PMDSkyHelper-unsigned-ipa
+          path: ${{ runner.temp }}/PMDSkyHelper-unsigned.ipa
