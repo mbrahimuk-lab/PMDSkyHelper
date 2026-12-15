@@ -7,35 +7,48 @@ struct CameraOCRView: View {
     let onScanned: (String) -> Void
     @Environment(\.dismiss) private var dismiss
 
-    @State private var liveText: String = "Point camera at the password on your 3DS screen..."
     @State private var capturedCleanCode: String = ""
+    @State private var checksumLocked: Bool = false
 
     var body: some View {
         NavigationStack {
             ZStack {
-                OCRScannerRepresentable(expectedLength: expectedLength) { rawText, sanitized in
-                    liveText = rawText
+                OCRScannerRepresentable(expectedLength: expectedLength) { sanitized in
+                    guard !checksumLocked else { return }
                     capturedCleanCode = sanitized
+
+                    // Live Checksum Auto-Lock when 54-char SOS Mail passes CRC-32
+                    if expectedLength == 54 && PMDCrypto.isValidSOSChecksum(sanitized) {
+                        checksumLocked = true
+                        UINotificationFeedbackGenerator().notificationOccurred(.success)
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) {
+                            onScanned(PMDCrypto.toDisplaySymbols(sanitized))
+                            dismiss()
+                        }
+                    }
                 }
                 .ignoresSafeArea()
 
                 VStack {
                     Spacer()
-                    // Target reticle box
-                    RoundedRectangle(cornerRadius: 12)
-                        .stroke(capturedCleanCode.count == expectedLength ? Color.green : Color.yellow, lineWidth: 3)
-                        .frame(height: 150)
+                    RoundedRectangle(cornerRadius: 14)
+                        .stroke(checksumLocked ? Color.green : (capturedCleanCode.count == expectedLength ? Color.cyan : Color.yellow), lineWidth: 3.5)
+                        .frame(height: 155)
                         .padding(.horizontal, 24)
                         .background(Color.black.opacity(0.15))
 
                     Spacer()
 
                     VStack(spacing: 12) {
-                        Text("Detected (\(capturedCleanCode.count)/\(expectedLength) chars)")
-                            .font(.caption.bold())
-                            .foregroundColor(.secondary)
+                        HStack {
+                            Text(checksumLocked ? "CRC-32 Checksum Verified! Auto-locking..." : "Detected (\(capturedCleanCode.count)/\(expectedLength) chars)")
+                                .font(.caption.bold())
+                                .foregroundColor(checksumLocked ? .green : .secondary)
+                        }
 
-                        Text(capturedCleanCode.isEmpty ? "Align the password grid inside the box" : PMDCrypto.formatGroups(capturedCleanCode, groupSize: expectedLength == 54 ? 6 : 5, perLine: 3))
+                        Text(capturedCleanCode.isEmpty
+                             ? "Align the 3DS password box inside the frame"
+                             : PMDCrypto.formatGroups(PMDCrypto.toDisplaySymbols(capturedCleanCode), groupSize: expectedLength == 54 ? 6 : 5, perLine: 3))
                             .font(.system(.body, design: .monospaced).bold())
                             .multilineTextAlignment(.center)
                             .padding(10)
@@ -44,13 +57,11 @@ struct CameraOCRView: View {
                             .cornerRadius(8)
 
                         HStack(spacing: 12) {
-                            Button("Cancel") {
-                                dismiss()
-                            }
-                            .buttonStyle(.bordered)
+                            Button("Cancel") { dismiss() }
+                                .buttonStyle(.bordered)
 
-                            Button("Use Code") {
-                                onScanned(capturedCleanCode)
+                            Button("Use Code Now") {
+                                onScanned(PMDCrypto.toDisplaySymbols(capturedCleanCode))
                                 dismiss()
                             }
                             .buttonStyle(.borderedProminent)
@@ -71,7 +82,7 @@ struct CameraOCRView: View {
 
 struct OCRScannerRepresentable: UIViewControllerRepresentable {
     let expectedLength: Int
-    let onDetect: (String, String) -> Void
+    let onDetect: (String) -> Void
 
     func makeUIViewController(context: Context) -> ScannerViewController {
         let vc = ScannerViewController()
@@ -85,7 +96,7 @@ struct OCRScannerRepresentable: UIViewControllerRepresentable {
 
 class ScannerViewController: UIViewController, AVCaptureVideoDataOutputSampleBufferDelegate {
     var expectedLength: Int = 54
-    var onDetect: ((String, String) -> Void)?
+    var onDetect: ((String) -> Void)?
 
     private let captureSession = AVCaptureSession()
     private var previewLayer: AVCaptureVideoPreviewLayer?
@@ -105,15 +116,11 @@ class ScannerViewController: UIViewController, AVCaptureVideoDataOutputSampleBuf
         guard let device = AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: .back),
               let input = try? AVCaptureDeviceInput(device: device) else { return }
 
-        if captureSession.canAddInput(input) {
-            captureSession.addInput(input)
-        }
+        if captureSession.canAddInput(input) { captureSession.addInput(input) }
 
         let output = AVCaptureVideoDataOutput()
         output.setSampleBufferDelegate(self, queue: DispatchQueue(label: "ocr.camera.queue"))
-        if captureSession.canAddOutput(output) {
-            captureSession.addOutput(output)
-        }
+        if captureSession.canAddOutput(output) { captureSession.addOutput(output) }
 
         let preview = AVCaptureVideoPreviewLayer(session: captureSession)
         preview.videoGravity = .resizeAspectFill
@@ -127,7 +134,7 @@ class ScannerViewController: UIViewController, AVCaptureVideoDataOutputSampleBuf
 
     func captureOutput(_ output: AVCaptureOutput, didOutput sampleBuffer: CMSampleBuffer, from connection: AVCaptureConnection) {
         let now = Date()
-        guard now.timeIntervalSince(lastProcessTime) > 0.35,
+        guard now.timeIntervalSince(lastProcessTime) > 0.3,
               let pixelBuffer = CMSampleBufferGetImageBuffer(sampleBuffer) else { return }
         lastProcessTime = now
 
@@ -137,7 +144,7 @@ class ScannerViewController: UIViewController, AVCaptureVideoDataOutputSampleBuf
             let raw = observations.compactMap { $0.topCandidates(1).first?.string }.joined(separator: " ")
             let clean = PMDCrypto.sanitizeScannedPassword(raw, expectedLength: self.expectedLength)
             DispatchQueue.main.async {
-                self.onDetect?(raw, clean)
+                self.onDetect?(clean)
             }
         }
         request.recognitionLevel = .accurate
