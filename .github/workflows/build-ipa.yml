@@ -88,7 +88,9 @@ jobs:
         run: brew install xcodegen
 
       - name: Generate Xcode Project
-        run: xcodegen generate
+        run: |
+          mkdir -p Sounds
+          xcodegen generate
 
       - name: Build Unsigned Archive
         run: |
@@ -115,4 +117,5 @@ jobs:
         with:
           name: PMDSkyHelper-unsigned-ipa
           path: ${{ runner.temp }}/PMDSkyHelper-unsigned.ipa
+
 
