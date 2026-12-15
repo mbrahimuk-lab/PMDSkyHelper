@@ -74,6 +74,16 @@ jobs:
           try pngData.write(to: URL(fileURLWithPath: "Assets.xcassets/AppIcon.appiconset/AppIcon-1024.png"))
           '
 
+      - name: Compress Bundled WAV Tracks to AAC M4A
+        run: |
+          if [ -d "Sounds" ]; then
+            for f in Sounds/*.wav; do
+              [ -e "$f" ] || continue
+              afconvert -f m4af -d aac -b 128000 "$f" "${f%.wav}.m4a"
+              rm "$f"
+            done
+          fi
+
       - name: Install XcodeGen
         run: brew install xcodegen
 
@@ -105,3 +115,4 @@ jobs:
         with:
           name: PMDSkyHelper-unsigned-ipa
           path: ${{ runner.temp }}/PMDSkyHelper-unsigned.ipa
+

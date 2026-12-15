@@ -5,6 +5,8 @@ struct ContentView: View {
     @AppStorage("selectedRegion") private var selectedRegionRaw: String = GameRegion.europe.rawValue
     @AppStorage("savedCodesJSON") private var savedCodesJSON: String = "[]"
     @State private var showVersionGuide: Bool = false
+    @State private var showJukebox: Bool = false
+    @ObservedObject private var jukebox = PMDJukeboxManager.shared
 
     private var selectedRegion: Binding<GameRegion> {
         Binding(
@@ -129,6 +131,12 @@ struct ContentView: View {
             }
             .navigationTitle("PMD Sky Helper")
             .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button { showJukebox = true } label: { MusicBoxItemIcon(isPlaying: jukebox.isPlaying) }
+                }
+            }
+            .sheet(isPresented: $showJukebox) { SkyJukeboxSheet() }
         }
     }
 }
@@ -691,3 +699,4 @@ struct SavedHistoryView: View {
         onUpdate(list)
     }
 }
+

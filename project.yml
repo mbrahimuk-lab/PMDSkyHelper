@@ -19,3 +19,5 @@ targets:
     sources:
       - Sources
       - Assets.xcassets
+      - path: Sounds
+        type: folder
