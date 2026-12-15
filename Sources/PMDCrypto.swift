@@ -163,7 +163,7 @@ struct PMDCrypto {
             scrambled[i] = unscrambled[wmsSwapOrder[i]]
         }
 
-        return formatGroups(String(scrambled), groupSize: 5, perLine: 3)
+        return formatGroups(String(scrambled).replacingOccurrences(of: "#", with: "♂").replacingOccurrences(of: "%", with: "♀"), groupSize: 5, perLine: 3)
     }
 
     static func convertSOSToAOK(
@@ -239,7 +239,7 @@ struct PMDCrypto {
             outScrambled[i] = outUnscrambled[sosSwapOrder[i]]
         }
 
-        return .success(formatGroups(String(outScrambled), groupSize: 6, perLine: 3))
+        return .success(formatGroups(String(outScrambled).replacingOccurrences(of: "#", with: "♂").replacingOccurrences(of: "%", with: "♀"), groupSize: 6, perLine: 3))
     }
 }
 
@@ -256,3 +256,4 @@ enum MailConversionError: LocalizedError {
         }
     }
 }
+

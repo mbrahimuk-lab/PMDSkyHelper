@@ -113,7 +113,7 @@ struct RescueConverterView: View {
                     .textInputAutocapitalization(.characters)
 
                 HStack {
-                    Text("Use '#' for ♂ and '%' for ♀")
+                    Text("Type '#' or '♂', '%' or '♀' (output shows ♂/♀)")
                         .font(.caption2)
                         .foregroundColor(.secondary)
                     Spacer()
