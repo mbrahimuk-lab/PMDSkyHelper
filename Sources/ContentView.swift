@@ -1,7 +1,7 @@
 ﻿import SwiftUI
 
 struct ContentView: View {
-    @AppStorage("selectedRegion") private var selectedRegionRaw: String = GameRegion.usa.rawValue
+    @AppStorage("selectedRegion") private var selectedRegionRaw: String = GameRegion.europe.rawValue
     @State private var showVersionGuide: Bool = false
 
     private var selectedRegion: Binding<GameRegion> {
