@@ -12,6 +12,11 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      - name: Check Live Link packet decoding
+        run: |
+          swiftc Sources/SkyPacket.swift Tests/main.swift -o "$RUNNER_TEMP/test-packet"
+          "$RUNNER_TEMP/test-packet"
+
       - name: Generate Time Gear App Icon & Bundled 493 Pokédex
         run: |
           python3 -m pip install --break-system-packages pillow
@@ -43,6 +48,7 @@ jobs:
 
       - name: Package Unsigned IPA
         run: |
+          /usr/libexec/PlistBuddy -c 'Print :NSLocalNetworkUsageDescription' "$RUNNER_TEMP/PMDSkyHelper.xcarchive/Products/Applications/PMDSkyHelper.app/Info.plist"
           mkdir -p "$RUNNER_TEMP/Payload"
           cp -r "$RUNNER_TEMP/PMDSkyHelper.xcarchive/Products/Applications/PMDSkyHelper.app" "$RUNNER_TEMP/Payload/"
           cd "$RUNNER_TEMP"

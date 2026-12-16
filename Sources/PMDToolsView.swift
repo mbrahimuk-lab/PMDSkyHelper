@@ -29,6 +29,7 @@ struct PMDToolsView: View {
 
             ScrollView {
                 VStack(spacing: 14) {
+                    LiveLinkView()
                     switch mode {
                     case .recruitCalc:
                         RecruitRateCalculatorCard()
