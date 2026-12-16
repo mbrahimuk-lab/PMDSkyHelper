@@ -34,14 +34,6 @@ final class OfflineWikiSyncManager: ObservableObject {
         return UIImage(data: data)
     }
 
-    func bundledPMDItemSprite(for spriteKey: String) -> UIImage? {
-        if let url = Bundle.main.url(forResource: "pmd_item_\(spriteKey)", withExtension: "png"),
-           let data = try? Data(contentsOf: url) {
-            return UIImage(data: data)
-        }
-        return nil
-    }
-
     func fetchEmotionPortraits(for dexID: Int) async {
         let emotions = ["Happy", "Determined", "Surprised", "Pain"]
         let padded = String(format: "%04d", dexID)
@@ -152,21 +144,17 @@ struct CachedItemSpriteView: View {
 
     var body: some View {
         let t = themeMgr.current
-        Group {
-            if let uiImg = syncMgr.bundledPMDItemSprite(for: spriteKey) {
-                Image(uiImage: uiImg)
-                    .interpolation(.none)
-                    .resizable()
-                    .scaledToFit()
-                    .padding(4)
-            } else {
-                ZStack {
-                    Circle().fill(tintColor.opacity(0.22))
-                    Image(systemName: "sparkles")
-                        .font(.system(size: size * 0.44, weight: .bold))
-                        .foregroundColor(tintColor)
-                }
-                .padding(4)
+        let sprites = ["oran_berry":"Oran", "blue_gummi":"BlueGummi", "wonder_gummi":"MystGummi",
+                       "friend_bow":"Garments", "golden_mask":"GoldenMask", "secret_slab":"SecretStoneplate",
+                       "trawl_orb":"Orb", "cleanse_orb":"Orb", "gracidea":"Gracidea"]
+        let file = spriteKey.hasSuffix("_seed") ? "Seeds" : (sprites[spriteKey] ?? spriteKey)
+        AsyncImage(url: URL(string: "https://www.serebii.net/dungeonsky/items/\(file).png")) { phase in
+            switch phase {
+            case .success(let image):
+                image.resizable().interpolation(.none).scaledToFit().padding(4)
+            case .failure:
+                Image(systemName: "wifi.slash").accessibilityLabel("Sprite unavailable")
+            default: ProgressView()
             }
         }
         .frame(width: size, height: size)

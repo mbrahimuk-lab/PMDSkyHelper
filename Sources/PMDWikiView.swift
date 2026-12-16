@@ -219,6 +219,27 @@ struct PMDWikiDatabase {
         )
     ]
 
+    struct FloorList: Decodable {
+        let file: String
+        let rows: [[String]]
+    }
+
+    static let encounters: [String: FloorList] = {
+        guard let file = Bundle.main.url(forResource: "sky_encounters", withExtension: "json"),
+              let data = try? Data(contentsOf: file),
+              let result = try? JSONDecoder().decode([String: FloorList].self, from: data) else { return [:] }
+        return result
+    }()
+
+    static func locations(_ species: String) -> [String] {
+        encounters.flatMap { name, list in
+            list.rows.compactMap { row -> String? in
+                guard row[0].split(separator: "(").first.map({ String($0).trimmingCharacters(in: .whitespaces) }) == species else { return nil }
+                return "\(name) ? \(row[1])"
+            }
+        }.sorted()
+    }
+
     static let items: [WikiItemEntry] = [
         WikiItemEntry(id: "i1", name: "Reviver Seed", spriteKey: "reviver_seed", category: "Seeds", buyPrice: "800 Poké", effect: "Automatically revives any fainted party member with full HP, restored PP, and cured status.", fullArticle: "The single most important survival item in Pokémon Mystery Dungeon: Explorers of Sky. Whenever any teammate (including guest escorts like Cresselia in Dark Crater) faints, a Reviver Seed in your Treasure Bag automatically activates, restoring full HP and PP. Note: Reviver Seeds do NOT work if held by a teammate—they must sit inside your Treasure Bag.", howToGet: "Kecleon Market, Marowak Dojo, Sentry Duty, Wonder Mail S", relatedLinks: ["Primal Dialga", "Dark Crater", "Temporal Tower"]),
         WikiItemEntry(id: "i2", name: "Golden Seed", spriteKey: "golden_seed", category: "Seeds", buyPrice: "6,000 Poké", effect: "Raises the consumer's Level by +5 immediately in Explorers of Sky.", fullArticle: "Upgraded in Explorers of Sky from +1 level (in Time/Darkness) to a massive +5 levels per seed. Eating a Golden Seed grants full level-up stat gains and move unlocks instantly.", howToGet: "Zero Isle Treasure Boxes, Wonder Mail S Presets", relatedLinks: ["Joy Seed", "Wonder Gummi"]),
@@ -235,10 +256,36 @@ struct PMDWikiDatabase {
         WikiItemEntry(id: "i13", name: "Secret Slab & Mystery Part", spriteKey: "secret_slab", category: "Legend Unlocks", buyPrice: "4,000 Poké", effect: "Keep in your Treasure Bag to make hidden legendaries spawn in post-game dungeons.", fullArticle: "Carrying either the Secret Slab or Mystery Part in your Treasure Bag unlocks hidden legendary spawns on specific dungeon floors: Mew (Mystery Jungle), Celebi (Mystifying Forest), Lugia (Surrounded Sea), Ho-Oh (Mt. Mistral), Latias & Latios (Spacial Rift / Happy Outlook), Darkrai (Crevice Cave / Miracle Sea), and Deoxys (Shimmer Hill).", howToGet: "Challenge Letter Missions or Wonder Mail S Presets", relatedLinks: ["Mew", "Celebi", "Lugia", "Darkrai"]),
         WikiItemEntry(id: "i14", name: "Escape, Luminous & Trawl Orbs", spriteKey: "trawl_orb", category: "Orbs", buyPrice: "150–300 Poké", effect: "Escape exits safely; Luminous reveals the floor; Trawl pulls every item on the floor to you.", fullArticle: "Wonder Orbs cannot be used in boss rooms, but in regular dungeon floors they save runs: Escape Orb lets you exit keeping all items and Poké, Luminous Orb reveals all enemies/items/stairs, and Trawl Orb pulls every item on the floor directly to your feet (warning: this also steals Kecleon Shop items and turns Kecleon hostile!).", howToGet: "Kecleon Shops, Dungeon Floors", relatedLinks: ["Foe-Hold & Cleanse Orbs", "Kecleon"]),
         WikiItemEntry(id: "i15", name: "Foe-Hold & Cleanse Orbs", spriteKey: "cleanse_orb", category: "Orbs", buyPrice: "300 Poké", effect: "Foe-Hold petrifies all enemies in the room; Cleanse unsticks Sticky-Trapped items.", fullArticle: "Foe-Hold Orbs freeze every enemy in the current room in place until attacked—the cleanest answer to Monster Houses. Cleanse Orbs restore all glued items in your bag after stepping on a Sticky Trap.", howToGet: "Kecleon Shops, Dungeon Floors", relatedLinks: ["Escape, Luminous & Trawl Orbs", "Guildmaster Wigglytuff & Guild"]),
-        WikiItemEntry(id: "i16", name: "Gracidea", spriteKey: "gracidea", category: "Special", buyPrice: "Key Item", effect: "Transforms Shaymin into Sky Forme inside dungeons (Grass/Flying with Serene Grace).", fullArticle: "Obtained after completing the Sky Peak expedition in the post-game. Using the Gracidea inside a dungeon transforms Shaymin into Sky Forme for the rest of the dungeon, boosting its Speed and granting Serene Grace.", howToGet: "Sky Peak Summit / Shaymin Village", relatedLinks: ["Shaymin", "Sky Peak"])
+        WikiItemEntry(id: "i16", name: "Gracidea", spriteKey: "gracidea", category: "Special", buyPrice: "Key Item", effect: "Transforms Shaymin into Sky Forme inside dungeons (Grass/Flying with Serene Grace).", fullArticle: "Obtained after completing the Sky Peak expedition in the post-game. Using the Gracidea inside a dungeon transforms Shaymin into Sky Forme for the rest of the dungeon, boosting its Speed and granting Serene Grace.", howToGet: "Sky Peak Summit / Shaymin Village", relatedLinks: ["Shaymin", "Sky Peak"]),
+        WikiItemEntry(id: "field0", name: "Apple", spriteKey: "Apple", category: "Food", buyPrice: "", effect: "Restores 50 Belly.", fullArticle: "Restores 50 Belly. Eat when at least 50 points are missing. At full Belly it raises the temporary maximum instead.", howToGet: "", relatedLinks: ["Big Apple"]),
+        WikiItemEntry(id: "field1", name: "Big Apple", spriteKey: "Apple", category: "Food", buyPrice: "", effect: "Restores 100 Belly.", fullArticle: "Restores 100 Belly. Save these for long routes. One slot can replace two ordinary Apples when you wait until nearly empty.", howToGet: "", relatedLinks: ["Apple"]),
+        WikiItemEntry(id: "field2", name: "Huge Apple", spriteKey: "Apple", category: "Food", buyPrice: "", effect: "Fills Belly and increases its maximum.", fullArticle: "Fills Belly and increases its maximum. Use early in a long expedition to benefit from the larger reserve across more floors.", howToGet: "", relatedLinks: ["Big Apple"]),
+        WikiItemEntry(id: "field3", name: "Max Elixir", spriteKey: "Medicine", category: "Drinks", buyPrice: "", effect: "Restores PP for all moves.", fullArticle: "Restores PP for all moves. Rotate attacks before drinking so that several moves benefit. Keep one in reserve for the boss.", howToGet: "", relatedLinks: ["Ginseng"]),
+        WikiItemEntry(id: "field4", name: "Ginseng", spriteKey: "Medicine", category: "Drinks", buyPrice: "", effect: "Strengthens the selected set move.", fullArticle: "Strengthens the selected set move. Set the move you want to improve before drinking. Choose an attack you use frequently.", howToGet: "", relatedLinks: ["Max Elixir"]),
+        WikiItemEntry(id: "field5", name: "Pecha Berry", spriteKey: "Pecha", category: "Berries", buyPrice: "", effect: "Cures poisoning.", fullArticle: "Cures poisoning. If stairs are next to you, change floors to save the berry. Otherwise cure poison before a long corridor.", howToGet: "", relatedLinks: ["Oran Berry"]),
+        WikiItemEntry(id: "field6", name: "Cheri Berry", spriteKey: "Cheri", category: "Berries", buyPrice: "", effect: "Relieves paralysis.", fullArticle: "Relieves paralysis. Keep this for floors with opponents that can repeatedly paralyse your leader.", howToGet: "", relatedLinks: ["Heal Seed"]),
+        WikiItemEntry(id: "field7", name: "Chesto Berry", spriteKey: "Chesto", category: "Berries", buyPrice: "", effect: "Prevents sleep for a time.", fullArticle: "Prevents sleep for a time. Eat before entering a room with sleep users. A sleeping leader cannot choose an item.", howToGet: "", relatedLinks: ["Heal Seed"]),
+        WikiItemEntry(id: "field8", name: "Sitrus Berry", spriteKey: "Sitrus", category: "Berries", buyPrice: "", effect: "Restores HP or increases maximum HP at full health.", fullArticle: "Restores HP or increases maximum HP at full health. For a lasting stat increase, wait until the intended teammate has full HP.", howToGet: "", relatedLinks: ["Oran Berry"]),
+        WikiItemEntry(id: "field9", name: "Heal Seed", spriteKey: "Seeds", category: "Seeds", buyPrice: "", effect: "Clears negative status conditions.", fullArticle: "Clears negative status conditions. Give it to the affected teammate instead of automatically eating it with the leader.", howToGet: "", relatedLinks: ["Pecha Berry"]),
+        WikiItemEntry(id: "field10", name: "Warp Seed", spriteKey: "Seeds", category: "Seeds", buyPrice: "", effect: "Warps the recipient elsewhere on the floor.", fullArticle: "Warps the recipient elsewhere on the floor. Throw at a dangerous enemy to open a corridor. Eating it yourself can separate you from the team.", howToGet: "", relatedLinks: ["Pure Seed"]),
+        WikiItemEntry(id: "field11", name: "Stun Seed", spriteKey: "Seeds", category: "Seeds", buyPrice: "", effect: "Petrifies the target until disturbed.", fullArticle: "Petrifies the target until disturbed. Stop a pursuer, then move away. Avoid attacks that would free it.", howToGet: "", relatedLinks: ["Warp Seed"]),
+        WikiItemEntry(id: "field12", name: "Quick Seed", spriteKey: "Seeds", category: "Seeds", buyPrice: "", effect: "Raises movement speed temporarily.", fullArticle: "Raises movement speed temporarily. Use the extra actions to reposition or heal before committing to another attack.", howToGet: "", relatedLinks: ["Violent Seed"]),
+        WikiItemEntry(id: "field13", name: "Blast Seed", spriteKey: "Seeds", category: "Seeds", buyPrice: "", effect: "Deals fixed damage.", fullArticle: "Deals fixed damage. Face the intended adjacent target before eating. Throwing is useful at range but can miss.", howToGet: "", relatedLinks: ["Stun Seed"]),
+        WikiItemEntry(id: "field14", name: "Life Seed", spriteKey: "Seeds", category: "Seeds", buyPrice: "", effect: "Raises maximum HP.", fullArticle: "Raises maximum HP. Allocate it to a fragile teammate who routinely falls just short of surviving a hit.", howToGet: "", relatedLinks: ["Sitrus Berry"]),
+        WikiItemEntry(id: "field15", name: "Eyedrop Seed", spriteKey: "Seeds", category: "Seeds", buyPrice: "", effect: "Reveals hidden traps on the current floor.", fullArticle: "Reveals hidden traps on the current floor. Use before exploring a dense floor rather than just before taking the stairs.", howToGet: "", relatedLinks: ["Goggle Specs"]),
+        WikiItemEntry(id: "field16", name: "X-Ray Specs", spriteKey: "Scopes", category: "Held gear", buyPrice: "", effect: "Shows enemies and items on the map.", fullArticle: "Shows enemies and items on the map. Watch moving markers before entering rooms. Concentrated markers can warn of a Monster House.", howToGet: "", relatedLinks: ["Goggle Specs"]),
+        WikiItemEntry(id: "field17", name: "Goggle Specs", spriteKey: "Scopes", category: "Held gear", buyPrice: "", effect: "Reveals hidden traps.", fullArticle: "Reveals hidden traps. Put these on before crossing a suspicious room. Check the spelling against the lookalike Google Specs.", howToGet: "", relatedLinks: ["X-Ray Specs"]),
+        WikiItemEntry(id: "field18", name: "Pass Scarf", spriteKey: "Garments", category: "Held gear", buyPrice: "", effect: "Redirects attacks at the cost of Belly.", fullArticle: "Redirects attacks at the cost of Belly. Check who is standing next to you. Redirecting damage can endanger an ally.", howToGet: "", relatedLinks: ["Apple"]),
+        WikiItemEntry(id: "field19", name: "Mobile Scarf", spriteKey: "Garments", category: "Held gear", buyPrice: "", effect: "Allows travel through walls at a Belly cost.", fullArticle: "Allows travel through walls at a Belly cost. Use short wall crossings to escape corridors and keep food available for the return.", howToGet: "", relatedLinks: ["Big Apple"]),
+        WikiItemEntry(id: "field20", name: "Amber Tear", spriteKey: "AmberTear", category: "Recruit gear", buyPrice: "", effect: "Improves recruitment chances.", fullArticle: "Improves recruitment chances. Equip on the leader before delivering the final hit. Leave room for a new teammate.", howToGet: "", relatedLinks: ["Friend Bow"]),
+        WikiItemEntry(id: "field21", name: "Mystery Part", spriteKey: "EnigmaPart", category: "Special", buyPrice: "", effect: "Enables certain legendary encounters.", fullArticle: "Enables certain legendary encounters. Carry it into the relevant dungeon. A copy left in storage will not trigger the encounter.", howToGet: "", relatedLinks: ["Secret Slab & Mystery Part"]),
+        WikiItemEntry(id: "field22", name: "Escape Orb", spriteKey: "Orb", category: "Orbs", buyPrice: "", effect: "Leaves the dungeon with your supplies.", fullArticle: "Leaves the dungeon with your supplies. Use before a losing fight on an ordinary floor. Orbs can be blocked during boss encounters.", howToGet: "", relatedLinks: ["Reviver Seed"]),
+        WikiItemEntry(id: "field23", name: "Luminous Orb", spriteKey: "Orb", category: "Orbs", buyPrice: "", effect: "Reveals the floor layout.", fullArticle: "Reveals the floor layout. Use at the start of a floor to plan a direct route and conserve Belly.", howToGet: "", relatedLinks: ["X-Ray Specs"]),
+        WikiItemEntry(id: "field24", name: "Cleanse Orb", spriteKey: "Orb", category: "Orbs", buyPrice: "", effect: "Removes sticky status from items.", fullArticle: "Removes sticky status from items. Check the bag after a Sticky Trap and before an important fight.", howToGet: "", relatedLinks: ["Reviver Seed"]),
+        WikiItemEntry(id: "field25", name: "Key", spriteKey: "Key", category: "Special", buyPrice: "", effect: "Opens locked chambers.", fullArticle: "Opens locked chambers. Bring a spare when hunting locked treasure. Stand facing the locked door to use it.", howToGet: "", relatedLinks: ["Escape Orb"])
     ]
 
-    static let dungeons: [WikiDungeonEntry] = [
+    private static let guides: [WikiDungeonEntry] = [
         WikiDungeonEntry(id: "d1", name: "Beach Cave", arc: "Main Story (Ch. 1)", floors: "B1F–B4F + Pit", rules: "Standard", boss: "Koffing & Zubat", keyLoot: "Relic Fragment, Oran Berries", tips: "Your very first dungeon. Great for quick 1-floor Wonder Mail S farming missions!", overview: "A seaside cavern just below Treasure Town where Koffing and Zubat hide after stealing your partner's Relic Fragment.", relatedLinks: ["Oran Berry", "Koffing", "Zubat"]),
         WikiDungeonEntry(id: "d2", name: "Temporal Tower", arc: "Main Story Finale (Ch. 19–20)", floors: "1F–13F + Spire 10F + Pinnacle", rules: "No SOS Rescue on 1st Clear", boss: "Primal Dialga", keyLoot: "Time Gears", tips: "Bring Pure Seeds for Temporal Spire Monster Houses and Vile/Violent/Sleep Seeds for Primal Dialga.", overview: "The crumbling tower floating above the Hidden Land that regulates the flow of time across the entire world.", relatedLinks: ["Primal Dialga", "Reviver Seed", "Pure Seed", "Vile Seed"]),
         WikiDungeonEntry(id: "d3", name: "Mystifying Forest", arc: "Post-Game (Ch. 21)", floors: "1F–13F + Clearing", rules: "Celebi spawns with Secret Slab", boss: "Guildmaster Wigglytuff & Guild", keyLoot: "Secret Rank Unlock", tips: "Bring a Foe-Hold Orb or room-clear move for the 8-member Guild battle at the clearing.", overview: "Site of Wigglytuff's Guild graduation exam—and the post-game home of Celebi (10F) when carrying a Secret Slab.", relatedLinks: ["Guildmaster Wigglytuff & Guild", "Celebi", "Secret Slab & Mystery Part"]),
@@ -247,6 +294,15 @@ struct PMDWikiDatabase {
         WikiDungeonEntry(id: "d6", name: "Sky Peak", arc: "Post-Game (Ch. 28)", floors: "1st–9th Station + Summit", rules: "Checkpoint Stations", boss: "Grimer & Muk Mob", keyLoot: "Sky Gifts, Gracidea Flower", tips: "Use Sky Gifts at Shaymin Village to send thank-you packages and boost friendship.", overview: "A towering mountain trail leading to Shaymin Village and the summit where the Gracidea blooms.", relatedLinks: ["Shaymin", "Gracidea"]),
         WikiDungeonEntry(id: "d7", name: "Zero Isle North / East / West", arc: "Ultimate Challenge", floors: "40F–75F", rules: "No EXP / Lv. 1 / Item Limits", boss: "None", keyLoot: "Golden Mask (North B75F), Amber Tear (West B40F)", tips: "North allows items and levels but disables EXP; West & East reset your level to 1.", overview: "Three brutal post-game challenge dungeons guarding the best recruitment items in Explorers of Sky.", relatedLinks: ["Golden Mask / Amber Tear", "Kecleon"])
     ]
+
+    static let dungeons: [WikiDungeonEntry] = guides + encounters.keys.sorted().compactMap { name -> WikiDungeonEntry? in
+        guard !guides.contains(where: { $0.name == name }), let list = encounters[name] else { return nil }
+        let info = PMDGameData.dungeons.first { $0.name == name }
+        return WikiDungeonEntry(id: "atlas-" + list.file, name: name, arc: "Field guide",
+            floors: info.map { "\($0.maxFloor) mission floors" } ?? "By section",
+            rules: "\(list.rows.count) entries", boss: "", keyLoot: "", tips: "",
+            overview: list.rows.map { $0[0] }.joined(separator: ", "), relatedLinks: [])
+    }
 
     static let bosses: [WikiBossEntry] = [
         WikiBossEntry(id: 483, name: "Primal Dialga", location: "Temporal Pinnacle (Ch. 20)", hp: "~800 HP", types: "Steel / Dragon", strategy: "Turn 1: Throw a Vile Seed + Sleep Seed or X-Eye Seed. Turn 2: Eat a Violent Seed. Turn 3+: Unload linked Fighting/Ground moves before Dialga wakes up and uses Roar of Time.", moveset: "Roar of Time (full-room!), AncientPower, Dragon Claw, Metal Claw", relatedLinks: ["Dialga", "Vile Seed", "Violent Seed", "Sleep Seed & X-Eye Seed"]),
@@ -519,7 +575,7 @@ struct PMDWikiView: View {
                             Text(p.name)
                                 .font(.caption.bold())
                                 .lineLimit(1)
-                            Text("IQ \(p.iqGroup)")
+                            Text(p.types.joined(separator: " / "))
                                 .font(.system(size: 10, weight: .bold))
                                 .padding(.horizontal, 6)
                                 .padding(.vertical, 2)
@@ -549,7 +605,7 @@ struct PMDWikiView: View {
                                 Text(String(format: "#%03d %@", p.id, p.name))
                                     .font(.headline)
                                 Spacer()
-                                Text("IQ \(p.iqGroup)")
+                                Text(p.types.joined(separator: " / "))
                                     .font(.caption2.bold())
                                     .padding(.horizontal, 7)
                                     .padding(.vertical, 3)
@@ -880,16 +936,17 @@ struct WikiArticleDetailView: View {
                     .foregroundColor(t.gold)
                 Text(item.name)
                     .font(.title2.bold())
-                Text("Kecleon Buy Price: \(item.buyPrice)")
+                if !item.buyPrice.isEmpty { Text("Kecleon Buy Price: \(item.buyPrice)")
                     .font(.caption.bold())
-                    .foregroundColor(t.accent)
+                    .foregroundColor(t.accent) }
             }
             Spacer()
         }
         .pmdCard()
 
         articleSection(title: "In-Depth Item Mechanics", icon: "bag.fill", bodyText: item.fullArticle, accent: t.gold)
-        articleSection(title: "Where to Find / Farm", icon: "mappin.and.ellipse", bodyText: item.howToGet, accent: t.accent)
+        if !item.howToGet.isEmpty { articleSection(title: "Where to Find / Farm", icon: "mappin.and.ellipse", bodyText: item.howToGet, accent: t.accent) }
+        Link("Item sprites ? Serebii", destination: URL(string: "https://www.serebii.net/dungeonsky/items.shtml")!)
         WikiCrossLinksSection(links: item.relatedLinks, onNavigate: onNavigate)
     }
 
@@ -911,8 +968,17 @@ struct WikiArticleDetailView: View {
         }
         .pmdCard()
 
+        if !d.id.hasPrefix("atlas-") {
         articleSection(title: "Dungeon Overview", icon: "map.fill", bodyText: d.overview, accent: t.gold)
         articleSection(title: "Boss & Key Loot (\(d.boss))", icon: "sparkles", bodyText: "Key Loot: \(d.keyLoot)\n\nField Strategy: \(d.tips)", accent: t.accent)
+        }
+        if let list = PMDWikiDatabase.encounters[d.name] {
+            articleSection(title: "Wild Pok?mon by floor", icon: "stairs",
+                bodyText: list.rows.map { "\($0[0])  ?  \($0[1])" }.joined(separator: "\n"), accent: t.gold)
+            if let url = URL(string: "https://www.serebii.net/dungeonsky/dungeon/" + list.file) {
+                Link("Floor data ? Serebii", destination: url)
+            }
+        }
         WikiCrossLinksSection(links: d.relatedLinks, onNavigate: onNavigate)
     }
 
@@ -949,7 +1015,7 @@ struct WikiArticleDetailView: View {
                 Text(p.types.joined(separator: " / "))
                     .font(.subheadline.bold())
                     .foregroundColor(t.accent)
-                Text("IQ Group \(p.iqGroup) • Base Recruit: \(String(format: "%.1f%%", p.baseRecruitRate))")
+                Text(p.types.joined(separator: " / "))
                     .font(.caption.bold())
                     .foregroundColor(t.gold)
             }
@@ -975,10 +1041,14 @@ struct WikiArticleDetailView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .pmdCard()
 
-        articleSection(title: "Recruitment & Spawn Guide", icon: "person.badge.plus", bodyText: p.recruitNote, accent: t.gold)
+        let locations = PMDWikiDatabase.locations(p.name)
+        if !locations.isEmpty {
+            articleSection(title: "Where to find \(p.name)", icon: "map", bodyText: locations.joined(separator: "\n"), accent: t.gold)
+            WikiCrossLinksSection(links: Array(Set(locations.map { $0.components(separatedBy: " ? ")[0] })).sorted(), onNavigate: onNavigate)
+        }
 
         VStack(alignment: .leading, spacing: 10) {
-            Text("Base Stats Breakdown")
+            Text("Main-series base stats ? Pok?API")
                 .font(.headline)
                 .foregroundColor(t.accent)
             statBar(label: "HP", value: p.hp, tint: .green)

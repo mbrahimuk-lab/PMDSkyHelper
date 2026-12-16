@@ -12,9 +12,9 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Check Live Link packet decoding
+      - name: Check Wonder Mail S and Live Link
         run: |
-          swiftc Sources/SkyPacket.swift Tests/main.swift -o "$RUNNER_TEMP/test-packet"
+          swiftc Sources/PMDCrypto.swift Sources/PMDModels.swift Sources/SkyPacket.swift Tests/main.swift -o "$RUNNER_TEMP/test-packet"
           "$RUNNER_TEMP/test-packet"
 
       - name: Generate Time Gear App Icon & Bundled 493 Pokédex

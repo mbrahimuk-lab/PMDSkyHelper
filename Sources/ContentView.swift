@@ -560,7 +560,7 @@ struct WonderMailGeneratorView: View {
     @State private var target: NamedID = PMDGameData.pokemon[0]
     @State private var targetItem: NamedID = PMDGameData.items[0]
     @State private var rewardType: RewardType = .item
-    @State private var rewardItem: NamedID = PMDGameData.items.first(where: { $0.id == 99 }) ?? PMDGameData.items[0]
+    @State private var rewardItem: NamedID = PMDGameData.items.first(where: { $0.id == 93 }) ?? PMDGameData.items[0]
     @State private var generatedCode: String = ""
     @State private var show3DSHelper: Bool = false
     @State private var copiedBanner: Bool = false
@@ -569,14 +569,19 @@ struct WonderMailGeneratorView: View {
     var body: some View {
         ScrollView {
             VStack(spacing: 14) {
-                presetsCard
-                parametersCard
+                if region == .japan {
+                    Text("This generator supports European and North American Sky passwords. Select the region on your game cartridge.")
+                } else {
+                    presetsCard
+                    parametersCard
+                }
                 if !generatedCode.isEmpty {
                     generatedCard
                 }
             }
             .padding()
         }
+        .onChange(of: region) { _ in generatedCode = "" }
         .sheet(isPresented: $show3DSHelper) {
             StepByStep3DSEntryView(title: "3DS Wonder Mail Entry", formattedCode: generatedCode, groupSize: 5)
         }
@@ -625,7 +630,7 @@ struct WonderMailGeneratorView: View {
                 .foregroundColor(PMDTheme.accent(scheme))
 
             Picker("Mission Type", selection: $missionType) {
-                ForEach(MissionType.allCases) { type in
+                ForEach(MissionType.allCases.filter { $0.rawValue < 11 }) { type in
                     Text(type.title).tag(type)
                 }
             }
@@ -644,13 +649,13 @@ struct WonderMailGeneratorView: View {
                 .font(.subheadline)
 
             NavigationLink {
-                SearchableNamedPicker(title: "Client Pokémon", items: PMDGameData.pokemon, selection: $client)
+                SearchableNamedPicker(title: "Client Pokémon", items: PMDGameData.pokemon.filter { PMDCrypto.mailSpecies[$0.id] != nil }, selection: $client)
             } label: {
                 pickerRow(label: "Client", value: client.name)
             }
 
             NavigationLink {
-                SearchableNamedPicker(title: "Target Pokémon", items: PMDGameData.pokemon, selection: $target)
+                SearchableNamedPicker(title: "Target Pokémon", items: PMDGameData.pokemon.filter { PMDCrypto.mailSpecies[$0.id] != nil }, selection: $target)
             } label: {
                 pickerRow(label: "Target", value: target.name)
             }
@@ -668,6 +673,15 @@ struct WonderMailGeneratorView: View {
                 pickerRow(label: "Reward Item", value: rewardItem.name)
             }
 
+            if [4,6,7,9].contains(missionType.rawValue) {
+                NavigationLink {
+                    SearchableNamedPicker(title: "Target Item", items: PMDGameData.items, selection: $targetItem)
+                } label: {
+                    pickerRow(label: "Target Item", value: targetItem.name)
+                }
+            }
+            Text("Use an unlocked dungeon and a regular mission floor. Rescue Client uses the client as the target. Enter # and % as shown.")
+                .font(.caption)
             Button {
                 generateCode()
             } label: {
@@ -770,7 +784,7 @@ struct WonderMailGeneratorView: View {
             targetItemID: targetItem.id,
             rewardType: rewardType,
             rewardItemID: rewardItem.id,
-            flavorSeed: UInt32.random(in: 1...65535)
+            flavorSeed: UInt32.random(in: 300000...399999)
         )
     }
 }

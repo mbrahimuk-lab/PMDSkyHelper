@@ -136,7 +136,7 @@ struct StepByStep3DSEntryView: View {
 
                     // Full grid with active character highlighted
                     ScrollView {
-                        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 4), count: groupSize * 3), spacing: 6) {
+                        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 4), count: chars.count == 34 ? 17 : groupSize * 3), spacing: 6) {
                             ForEach(0..<chars.count, id: \.self) { idx in
                                 Text(String(chars[idx]))
                                     .font(.system(size: 13, weight: .bold, design: .monospaced))
