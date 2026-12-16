@@ -15,7 +15,7 @@ jobs:
       - name: Synthesize Jukebox Tracks to AAC M4A
         run: |
           mkdir -p Sounds
-          python3 -m pip install --quiet skytemple-dse
+          python3 -m pip install --break-system-packages skytemple-dse
           python3 - << 'EOF'
           import os, subprocess
           from skytemple_dse.dse.smdl.model import Smdl
@@ -84,3 +84,4 @@ jobs:
         with:
           name: PMDSkyHelper-unsigned-ipa
           path: ${{ runner.temp }}/PMDSkyHelper-unsigned.ipa
+
