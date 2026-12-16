@@ -18,24 +18,27 @@ jobs:
           brew install fluid-synth
           CXXFLAGS="-Wno-c++11-narrowing" python3 -m pip install --break-system-packages "git+https://github.com/SkyTemple/skytemple-dse.git"
           python3 - << 'EOF'
-          import os, subprocess, inspect, pkgutil, importlib
-          import skytemple_dse
+          import os, subprocess, pkgutil, importlib
+          import skytemple_dse.dse as dse_pkg
           from skytemple_dse.dse.smdl.model import Smdl
           from skytemple_dse.dse.swdl.model import Swdl
 
-          # Inspect available conversion helpers in skytemple_dse
+          # Safely scan only skytemple_dse.dse (skipping experiments)
           midi_fn = None
           sf2_fn = None
-          for _, modname, _ in pkgutil.walk_packages(skytemple_dse.__path__, skytemple_dse.__name__ + "."):
-              mod = importlib.import_module(modname)
-              for attr in dir(mod):
-                  obj = getattr(mod, attr)
-                  if callable(obj):
-                      low = attr.lower()
-                      if "midi" in low and ("to_" in low or "convert" in low or "export" in low or "smdl" in low):
-                          midi_fn = obj
-                      if "sf2" in low and ("to_" in low or "convert" in low or "export" in low or "swdl" in low):
-                          sf2_fn = obj
+          for _, modname, _ in pkgutil.walk_packages(dse_pkg.__path__, dse_pkg.__name__ + "."):
+              try:
+                  mod = importlib.import_module(modname)
+                  for attr in dir(mod):
+                      obj = getattr(mod, attr)
+                      if callable(obj):
+                          low = attr.lower()
+                          if "midi" in low and ("to_" in low or "convert" in low or "smdl" in low):
+                              midi_fn = obj
+                          if "sf2" in low and ("to_" in low or "convert" in low or "swdl" in low):
+                              sf2_fn = obj
+              except Exception:
+                  pass
 
           print("Smdl methods:", [m for m in dir(Smdl) if not m.startswith("_")])
           print("Swdl methods:", [m for m in dir(Swdl) if not m.startswith("_")])
