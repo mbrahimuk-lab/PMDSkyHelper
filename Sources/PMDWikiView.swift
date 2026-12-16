@@ -19,40 +19,7 @@ enum WikiCategory: String, CaseIterable, Identifiable {
         case .moves:     return "bolt.fill"
         case .dungeons:  return "map.fill"
         case .roadmap:   return "flag.checkered"
-                        Text("Main Story Walkthrough (Chapters 1–20)")
-                            .font(.headline)
-                            .foregroundColor(t.gold)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .padding(.top, 6)
-                        ForEach(PMDExtraData.storyWalkthrough) { ch in
-                            Button {
-                                toggleRoadmapStep("ch_\(ch.id)")
-                            } label: {
-                                HStack(alignment: .top, spacing: 12) {
-                                    Image(systemName: completedSteps.contains("ch_\(ch.id)") ? "checkmark.circle.fill" : "circle")
-                                        .font(.title3)
-                                        .foregroundColor(completedSteps.contains("ch_\(ch.id)") ? .green : t.accent)
-                                    VStack(alignment: .leading, spacing: 4) {
-                                        Text("\(ch.chapter): \(ch.title)")
-                                            .font(.headline)
-                                            .strikethrough(completedSteps.contains("ch_\(ch.id)"))
-                                        Text(ch.dungeon)
-                                            .font(.caption.bold())
-                                            .foregroundColor(t.gold)
-                                        Text(ch.summary)
-                                            .font(.caption)
-                                        Text("Tip: \(ch.tip)")
-                                            .font(.caption2.bold())
-                                            .foregroundColor(t.accent)
-                                    }
-                                    Spacer()
-                                }
-                                .pmdCard()
-                            }
-                            .buttonStyle(.plain)
-                        }
-
-                    case .mechanics: return "shield.lefthalf.filled"
+        case .mechanics: return "shield.lefthalf.filled"
         }
     }
 }
@@ -669,7 +636,7 @@ struct PMDWikiView: View {
                             .pmdCard()
                         }
 
-                                        case .roadmap:
+                    case .roadmap:
                         Text("Post-Game & Special Episodes Checklist")
                             .font(.headline)
                             .foregroundColor(t.gold)
@@ -701,6 +668,7 @@ struct PMDWikiView: View {
                             }
                             .buttonStyle(.plain)
                         }
+
                         Text("Main Story Walkthrough (Chapters 1–20)")
                             .font(.headline)
                             .foregroundColor(t.gold)
@@ -1034,4 +1002,3 @@ struct PokemonDetailSheet: View {
         }
     }
 }
-
