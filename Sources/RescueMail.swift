@@ -85,7 +85,9 @@ extension PMDCrypto {
         var output = Array(repeating: Character(" "), count: 54)
         for (i, position) in rescueOrder.enumerated() {
             let p = 5*i
-            let pair = Int(bytes[p/8]) | (Int(bytes[p/8+1]) << 8)
+            let low = Int(bytes[p/8])
+            let high = (p/8 + 1 < bytes.count) ? Int(bytes[p/8+1]) : 0
+            let pair = low | (high << 8)
             output[position] = skyCharset[(pair >> (p%8)) & 31]
         }
         return formatGroups(String(output), groupSize: 6, perLine: 3)
