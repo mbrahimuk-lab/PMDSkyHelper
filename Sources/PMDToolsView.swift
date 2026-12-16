@@ -267,7 +267,7 @@ struct WonderMailDecoderCard: View {
                 Spacer()
                 Button {
                     if let clip = UIPasteboard.general.string {
-                        rawInput = PMDCrypto.toDisplaySymbols(PMDCrypto.sanitizeScannedPassword(clip, expectedLength: 34))
+                        rawInput = PMDCrypto.sanitizeScannedPassword(clip, expectedLength: 34)
                         runDecode()
                     }
                 } label: {

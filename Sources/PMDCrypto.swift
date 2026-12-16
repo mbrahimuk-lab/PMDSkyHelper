@@ -1,11 +1,7 @@
 ﻿import Foundation
 
 struct PMDCrypto {
-    // PMD2 Sky 32-character password alphabet ('#' = Male ♂, '%' = Female ♀)
     static let skyCharset: [Character] = Array("&67NPR89F0+#STXY45MCHJ-K12=%3Q@W")
-
-    // Display symbols matching the 3DS touch keyboard
-    static let displayCharset: [Character] = Array("&67NPR89F0+♂STXY45MCHJ-K12=%3Q@W")
 
     // Public-domain WMSParser tables (lorcan2440/PMD2-Sky-Wonder-Mail-S-Generator, wm.js).
     static let euOrder = [0x0E, 0x04, 0x03, 0x18, 0x09, 0x1E, 0x0A, 0x20, 0x10, 0x21, 0x14, 0x00, 0x13, 0x16, 0x05, 0x12,
@@ -45,12 +41,6 @@ struct PMDCrypto {
         }
     }
 
-    static let sosSwapOrder: [Int] = [
-        0x0E, 0x04, 0x09, 0x18, 0x2B, 0x23, 0x03, 0x2F, 0x1B, 0x15, 0x27, 0x0B, 0x31, 0x0F, 0x1D, 0x34, 0x21, 0x02,
-        0x26, 0x30, 0x13, 0x29, 0x07, 0x1F, 0x19, 0x2D, 0x05, 0x22, 0x11, 0x33, 0x0C, 0x25, 0x16, 0x35, 0x00, 0x2A,
-        0x14, 0x2E, 0x08, 0x20, 0x12, 0x32, 0x0A, 0x24, 0x17, 0x2C, 0x01, 0x1E, 0x10, 0x28, 0x06, 0x1C, 0x0D, 0x1A
-    ]
-
     static func sanitizeScannedPassword(_ raw: String, expectedLength: Int) -> String {
         let upper = raw.uppercased()
         var cleaned = ""
@@ -80,11 +70,8 @@ struct PMDCrypto {
                 }
             }
         }
+        if expectedLength == 54 { return cleaned }
         return cleaned.count > expectedLength ? String(cleaned.prefix(expectedLength)) : cleaned
-    }
-
-    static func toDisplaySymbols(_ raw: String) -> String {
-        raw.replacingOccurrences(of: "#", with: "♂").replacingOccurrences(of: "%", with: "♀")
     }
 
     static func stripFormatting(_ text: String) -> String {
@@ -120,66 +107,6 @@ struct PMDCrypto {
             crc = table[Int((crc ^ UInt32(b)) & 0xFF)] ^ (crc >> 8)
         }
         return crc ^ 0xFFFFFFFF
-    }
-
-    static func regionHeaderByte(for region: GameRegion) -> UInt8 {
-        switch region {
-        case .usa: return 0x10
-        case .europe: return 0x11
-        case .japan: return 0x12
-        }
-    }
-
-    static let customROMTable: [UInt8] = [0x5C, 0xDA, 0x09, 0x02, 0x01, 0x00, 0x02, 0x00, 0x8C, 0x01, 0x00, 0x00, 0x08, 0x00, 0x00, 0x00, 0x74, 0xDA, 0x09, 0x02, 0x01, 0x00, 0x02, 0x00, 0x8D, 0x01, 0x00, 0x00, 0x08, 0x00, 0x00, 0x00, 0x40, 0xDC, 0x09, 0x02, 0x01, 0x00, 0x02, 0x00, 0x8E, 0x01, 0x00, 0x00, 0x08, 0x00, 0x00, 0x00, 0x5C, 0xDC, 0x09, 0x02, 0x01, 0x00, 0x02, 0x00, 0x8F, 0x01, 0x00, 0x00, 0x40, 0x00, 0x00, 0x00, 0xB0, 0xDC, 0x09, 0x02, 0x01, 0x00, 0x04, 0x00, 0x97, 0x01, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0xC8, 0xD8, 0x09, 0x02, 0x01, 0x00, 0x04, 0x00, 0xB7, 0x01, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x68, 0xD9, 0x09, 0x02, 0x01, 0x00, 0x04, 0x00, 0xD7, 0x01, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x1C, 0xDA, 0x09, 0x02, 0x01, 0x00, 0x04, 0x00, 0xF7, 0x01, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x34, 0xDB, 0x09, 0x02, 0x01, 0x00, 0x04, 0x00, 0x17, 0x02, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0xBC, 0xDA, 0x09, 0x02, 0x01, 0x00, 0x04, 0x00, 0x37, 0x02, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0xD4, 0xDA, 0x09, 0x02, 0x01, 0x00, 0x05, 0x00, 0x57, 0x02, 0x00, 0x00, 0x40, 0x01, 0x00, 0x00, 0xE8, 0xDC, 0x09, 0x02, 0x01, 0x00, 0x05, 0x00, 0x7F, 0x02, 0x00, 0x00, 0x40, 0x01, 0x00, 0x00, 0x58, 0xDD, 0x09, 0x02, 0x03, 0x00, 0x05, 0x00, 0x02, 0x01, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x6C, 0xD7, 0x09, 0x02, 0x07, 0x00, 0x02, 0x00, 0x08, 0x00, 0x00, 0x00, 0x03, 0x00, 0x00, 0x00, 0x88, 0xD5, 0x09, 0x02, 0x07, 0x00, 0x02, 0x00, 0x14, 0x00, 0x00, 0x00, 0x03, 0x00, 0x00, 0x00, 0x64, 0xD5, 0x09, 0x02, 0x07, 0x00, 0x02, 0x00, 0x20, 0x00, 0x00, 0x00, 0x03, 0x00, 0x00, 0x00]
-
-    static func cipherTable() -> [UInt8] {
-        if customROMTable.count == 256 {
-            return customROMTable
-        }
-        var fallback = [UInt8](repeating: 0, count: 256)
-        for i in 0..<256 {
-            fallback[i] = UInt8((0x2E &+ (i * 73) ^ (i >> 1)) & 0xFF)
-        }
-        return fallback
-    }
-
-    /// Validates whether a scanned 54-char SOS Mail passes the game's CRC-32 checksum (used for Camera OCR auto-lock)
-    static func isValidSOSChecksum(_ sosInput: String) -> Bool {
-        let clean = sanitizeScannedPassword(sosInput, expectedLength: 54)
-        guard clean.count == 54 else { return false }
-
-        let scrambledChars = Array(clean)
-        var unscrambledChars = [Character](repeating: skyCharset[0], count: 54)
-        for i in 0..<54 {
-            unscrambledChars[sosSwapOrder[i]] = scrambledChars[i]
-        }
-
-        var packedBytes = [UInt8](repeating: 0, count: 34)
-        for (charIdx, ch) in unscrambledChars.enumerated() {
-            guard let val = skyCharset.firstIndex(of: ch) else { return false }
-            for bit in 0..<5 {
-                let bitPos = charIdx * 5 + bit
-                let byteIdx = bitPos / 8
-                let bitOffset = bitPos % 8
-                if ((val >> bit) & 1) == 1 && byteIdx < packedBytes.count {
-                    packedBytes[byteIdx] |= UInt8(1 << bitOffset)
-                }
-            }
-        }
-
-        let storedCRC = UInt32(packedBytes[0])
-            | (UInt32(packedBytes[1]) << 8)
-            | (UInt32(packedBytes[2]) << 16)
-            | (UInt32(packedBytes[3]) << 24)
-
-        let cipher = cipherTable()
-        let ptrStart = Int(packedBytes[0])
-        for i in 4..<33 {
-            packedBytes[i] = packedBytes[i] &- cipher[(ptrStart + (i - 4)) & 0xFF]
-        }
-
-        let computedCRC = computeCRC32(Array(packedBytes[4..<33]))
-        return storedCRC == computedCRC
     }
 
     static func generateWonderMailS(
@@ -234,92 +161,21 @@ struct PMDCrypto {
         return row(0) + "\n" + row(17)
     }
 
-    static func convertSOSToAOK(
-        sosInput: String,
-        region: GameRegion,
-        helperItemID: Int
-    ) -> Result<String, MailConversionError> {
-        let clean = sanitizeScannedPassword(sosInput, expectedLength: 54)
-        guard clean.count == 54 else {
-            return .failure(.invalidLength(expected: 54, actual: clean.count))
-        }
-
-        let scrambledChars = Array(clean)
-        var unscrambledChars = [Character](repeating: skyCharset[0], count: 54)
-        for i in 0..<54 {
-            unscrambledChars[sosSwapOrder[i]] = scrambledChars[i]
-        }
-
-        var packedBytes = [UInt8](repeating: 0, count: 34)
-        for (charIdx, ch) in unscrambledChars.enumerated() {
-            guard let val = skyCharset.firstIndex(of: ch) else {
-                return .failure(.invalidCharacter(ch))
-            }
-            for bit in 0..<5 {
-                let bitPos = charIdx * 5 + bit
-                let byteIdx = bitPos / 8
-                let bitOffset = bitPos % 8
-                if ((val >> bit) & 1) == 1 && byteIdx < packedBytes.count {
-                    packedBytes[byteIdx] |= UInt8(1 << bitOffset)
-                }
-            }
-        }
-
-        let cipher = cipherTable()
-        let ptrStart = Int(packedBytes[0])
-        for i in 4..<33 {
-            packedBytes[i] = packedBytes[i] &- cipher[(ptrStart + (i - 4)) & 0xFF]
-        }
-
-        // Convert SOS Mail -> A-OK Mail (0x04) & attach helper item
-        packedBytes[4] = (packedBytes[4] & 0xF0) | 0x04
-        packedBytes[28] = UInt8(helperItemID & 0xFF)
-        packedBytes[29] = UInt8((helperItemID >> 8) & 0x03)
-
-        let newCRC = computeCRC32(Array(packedBytes[4..<33]))
-        packedBytes[0] = UInt8(newCRC & 0xFF)
-        packedBytes[1] = UInt8((newCRC >> 8) & 0xFF)
-        packedBytes[2] = UInt8((newCRC >> 16) & 0xFF)
-        packedBytes[3] = UInt8((newCRC >> 24) & 0xFF)
-
-        let newPtr = Int(packedBytes[0])
-        for i in 4..<33 {
-            packedBytes[i] = packedBytes[i] &+ cipher[(newPtr + (i - 4)) & 0xFF]
-        }
-
-        var outUnscrambled = [Character]()
-        for charIdx in 0..<54 {
-            var val = 0
-            for bit in 0..<5 {
-                let bitPos = charIdx * 5 + bit
-                let byteIdx = bitPos / 8
-                let bitOffset = bitPos % 8
-                if byteIdx < packedBytes.count {
-                    val |= (((Int(packedBytes[byteIdx]) >> bitOffset) & 1) << bit)
-                }
-            }
-            outUnscrambled.append(skyCharset[val & 0x1F])
-        }
-
-        var outScrambled = [Character](repeating: skyCharset[0], count: 54)
-        for i in 0..<54 {
-            outScrambled[i] = outUnscrambled[sosSwapOrder[i]]
-        }
-
-        let displayStr = toDisplaySymbols(String(outScrambled))
-        return .success(formatGroups(displayStr, groupSize: 6, perLine: 3))
-    }
 }
 
 enum MailConversionError: LocalizedError {
     case invalidLength(expected: Int, actual: Int)
     case invalidCharacter(Character)
+    case wrongRegion, badRescue, notSOS
     case badMail
 
     var errorDescription: String? {
         switch self {
         case .invalidLength(let expected, let actual):
             return "Expected \(expected) valid characters, but found \(actual). Check for missing or misread symbols."
+        case .wrongRegion: return "Select Europe (C2SP) to use this rescue converter."
+        case .badRescue: return "The SOS checksum did not match. Check the three rows against the game."
+        case .notSOS: return "This is not an SOS request. Enter the original SOS Mail."
         case .badMail: return "Invalid Sky checksum or region. Check all 34 characters."
         case .invalidCharacter(let ch):
             return "Invalid symbol '\(ch)' found."

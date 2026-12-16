@@ -17,12 +17,12 @@ struct CameraOCRView: View {
                     guard !checksumLocked else { return }
                     capturedCleanCode = sanitized
 
-                    // Live Checksum Auto-Lock when 54-char SOS Mail passes CRC-32
+                    // Live Checksum Auto-Lock when 54-char SOS Mail passes the rescue checksum
                     if expectedLength == 54 && PMDCrypto.isValidSOSChecksum(sanitized) {
                         checksumLocked = true
                         UINotificationFeedbackGenerator().notificationOccurred(.success)
                         DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) {
-                            onScanned(PMDCrypto.toDisplaySymbols(sanitized))
+                            onScanned(sanitized)
                             dismiss()
                         }
                     }
@@ -41,14 +41,14 @@ struct CameraOCRView: View {
 
                     VStack(spacing: 12) {
                         HStack {
-                            Text(checksumLocked ? "CRC-32 Checksum Verified! Auto-locking..." : "Detected (\(capturedCleanCode.count)/\(expectedLength) chars)")
+                            Text(checksumLocked ? "SOS checksum matched" : "Detected (\(capturedCleanCode.count)/\(expectedLength) chars)")
                                 .font(.caption.bold())
                                 .foregroundColor(checksumLocked ? .green : .secondary)
                         }
 
                         Text(capturedCleanCode.isEmpty
                              ? "Align the 3DS password box inside the frame"
-                             : PMDCrypto.formatGroups(PMDCrypto.toDisplaySymbols(capturedCleanCode), groupSize: expectedLength == 54 ? 6 : 5, perLine: 3))
+                             : PMDCrypto.formatGroups(capturedCleanCode, groupSize: expectedLength == 54 ? 6 : 5, perLine: 3))
                             .font(.system(.body, design: .monospaced).bold())
                             .multilineTextAlignment(.center)
                             .padding(10)
@@ -61,7 +61,7 @@ struct CameraOCRView: View {
                                 .buttonStyle(.bordered)
 
                             Button("Use Code Now") {
-                                onScanned(PMDCrypto.toDisplaySymbols(capturedCleanCode))
+                                onScanned(capturedCleanCode)
                                 dismiss()
                             }
                             .buttonStyle(.borderedProminent)

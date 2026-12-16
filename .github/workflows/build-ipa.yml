@@ -15,7 +15,7 @@ jobs:
       - name: Check Wonder Mail S and Live Link
         run: |
           set -o pipefail
-          swiftc Sources/PMDCrypto.swift Sources/PMDModels.swift Sources/SkyPacket.swift Tests/main.swift -o "$RUNNER_TEMP/test-packet" 2>&1 | sed -E '/error:/s/^/::error::/'
+          swiftc Sources/PMDCrypto.swift Sources/RescueMail.swift Sources/PMDModels.swift Sources/SkyPacket.swift Tests/main.swift -o "$RUNNER_TEMP/test-packet" 2>&1 | sed -E '/error:/s/^/::error::/'
           "$RUNNER_TEMP/test-packet"
 
       - name: Generate Time Gear App Icon & Bundled 493 Pokédex
