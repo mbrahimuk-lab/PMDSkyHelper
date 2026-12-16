@@ -1,0 +1,34 @@
+﻿
+struct StoryChapterGuide: Identifiable {
+    let id: Int
+    let chapter: String
+    let title: String
+    let dungeon: String
+    let summary: String
+    let tip: String
+}
+
+extension PMDExtraData {
+    static let storyWalkthrough: [StoryChapterGuide] = [
+        StoryChapterGuide(id: 1, chapter: "Chapter 1", title: "A Storm at Sea", dungeon: "Beach Cave (B1F–B4F + Pit)", summary: "Meet your partner on the beach, recover the stolen Relic Fragment from Koffing & Zubat, and form your exploration team.", tip: "Equip your starter bow and keep Oran Berries handy for Koffing's Poison Gas."),
+        StoryChapterGuide(id: 2, chapter: "Chapter 2", title: "The New Guild Recruits", dungeon: "Drenched Bluff (B1F–B6F)", summary: "Join Wigglytuff's Guild, meet Chatot, Bidoof, Sunflora, Loudred, and Croagunk, and rescue Spoink's missing pearl.", tip: "Learn how sentry duty works—matching footprints earns easy early Reviver Seeds & Gummis."),
+        StoryChapterGuide(id: 3, chapter: "Chapter 3", title: "The Scream", dungeon: "Mt. Bristle (1F–9F + Peak)", summary: "Take on your first outlaw bounty to catch Drowzee and rescue Azurill at the summit.", tip: "Drowzee uses Confusion & Disable—bring a Pecha/Cheri Berry or Sleep Seed."),
+        StoryChapterGuide(id: 4, chapter: "Chapter 4", title: "The Gatekeepers", dungeon: "Waterfall Cave (B1F–B8F)", summary: "Discover the hidden room behind the waterfall and uncover the vision of the Time Gears.", tip: "Unlocks Special Episode 1 (Bidoof's Wish) on the main menu!"),
+        StoryChapterGuide(id: 5, chapter: "Chapter 5", title: "The First Official Exploration", dungeon: "Apple Woods (1F–12F)", summary: "Search for Perfect Apples for Guildmaster Wigglytuff before Team Skull sabotages your mission.", tip: "Farm extra Apples and Bug/Grass Gummis here before triggering the cutscene on 12F."),
+        StoryChapterGuide(id: 6, chapter: "Chapter 6", title: "Team Skull", dungeon: "Craggy Coast → Mt. Horn (14F)", summary: "Travel through Craggy Coast, Side Path, and Mt. Horn to reach the Guild's Base Camp.", tip: "Use Kangaskhan Rocks at mid-dungeon checkpoints to store items and save."),
+        StoryChapterGuide(id: 7, chapter: "Chapter 7", title: "The Guild's Big Expedition", dungeon: "Foggy Forest (11F) → Steam Cave (15F)", summary: "Explore Fogbound Lake and confront the Groudon illusion guarding the Time Gear.", tip: "Water/Grass moves shred Groudon. Completing this unlocks Special Episode 2 (Igglybuff the Prodigy)."),
+        StoryChapterGuide(id: 8, chapter: "Chapter 8", title: "Groudon's Heart", dungeon: "Upper Steam Cave (7F + Peak)", summary: "Witness Uxie protect the Fogbound Lake Time Gear and return to Treasure Town as heroes.", tip: "Stock up on Max Elixirs and Reviver Seeds at Kecleon's shop afterward."),
+        StoryChapterGuide(id: 9, chapter: "Chapter 9", title: "The Mystery of Fogbound Lake", dungeon: "Amp Plains (10F) → Far Amp Plains (9F)", summary: "Track the thief stealing Time Gears and battle Luxray and the Luxio tribe.", tip: "Luxray & Luxio spam Discharge and Charge—bring Ground moves or Reviver Seeds!"),
+        StoryChapterGuide(id: 10, chapter: "Chapter 10", title: "Dusknoir", dungeon: "Northern Desert (15F) → Quicksand Cave (20F)", summary: "Meet the famous explorer Dusknoir and face Mesprit in the subterranean lake.", tip: "Quicksand Cave has Sandstorm weather—bring Oran Berries since natural HP regen stops."),
+        StoryChapterGuide(id: 11, chapter: "Chapter 11", title: "Grovyle the Thief", dungeon: "Crystal Cave (11F) → Crystal Crossing (13F)", summary: "Solve the crystal color puzzle (turn all crystals Blue) to confront Grovyle at Crystal Lake.", tip: "Unlocks Special Episode 3 (Today's \"Oh My Gosh\") after clearing Northern Desert/Crystal arc."),
+        StoryChapterGuide(id: 12, chapter: "Chapter 12", title: "The Only Option", dungeon: "Treasure Town Story Arc", summary: "Grovyle captures Azelf's Time Gear while Dusknoir reveals Grovyle is a criminal from the future.", tip: "Spend time preparing your Treasure Bag and linking your best boss-killing moves."),
+        StoryChapterGuide(id: 13, chapter: "Chapter 13", title: "Dusknoir's Secret", dungeon: "Chasm Cave (8F) → Dark Hill (15F)", summary: "Dusknoir ambushes you and drags your team through a dimensional hole into the paralyzed future!", tip: "Ghost and Dark types fill Dark Hill—bring high-PP moves and Max Elixirs."),
+        StoryChapterGuide(id: 14, chapter: "Chapter 14", title: "Into the Future", dungeon: "Sealed Ruin (8F) → Deep Sealed Ruin (6F)", summary: "Escape Sableye's execution, ally with Grovyle, and defeat Spiritomb to reach the Passage of Time.", tip: "Spiritomb uses Ominous Wind (which can boost all its stats)—throw a Sleep or X-Eye Seed turn 1."),
+        StoryChapterGuide(id: 15, chapter: "Chapter 15", title: "The Secret of the Planet's Paralysis", dungeon: "Dusk Forest (8F) → Deep Dusk Forest (12F) → Treeshroud Forest (20F)", summary: "Learn how Temporal Tower's collapse froze time and race Celebi to the Passage of Time.", tip: "Unlocks Special Episode 4 (Here Comes Team Charm!) once you return to the present."),
+        StoryChapterGuide(id: 16, chapter: "Chapter 16", title: "A New Dawn", dungeon: "Return to Treasure Town", summary: "Escape Dusknoir and Primal Dialga's ambush with Shiny Celebi's help and return to the present.", tip: "Check Spinda's Café and the Dojo to train up before the final stretch."),
+        StoryChapterGuide(id: 17, chapter: "Chapter 17", title: "The Guild's Crew", dungeon: "Brine Cave (9F) → Lower Brine Cave (5F)", summary: "Team up with Chatot to reach the Hidden Land ferry, defeating Kabutops and two Omastar.", tip: "Grass and Electric moves hit Kabutops/Omastar for 1.4×–1.96× damage."),
+        StoryChapterGuide(id: 18, chapter: "Chapter 18", title: "Lapras", dungeon: "Hidden Land (15F) → Hidden Highland (8F)", summary: "Ride Lapras across the Sea of Time to the ancient ruins and battle Dusknoir & his Sableye squad.", tip: "Use a Foe-Hold Orb or Blizzard/Discharge immediately to neutralize the Sableye adds."),
+        StoryChapterGuide(id: 19, chapter: "Chapter 19", title: "To Temporal Tower", dungeon: "Temporal Tower (13F) → Temporal Spire (10F)", summary: "Climb the crumbling tower with all 5 Time Gears before time stops forever.", tip: "Beware Porygon-Z's Discharge in Monster Houses! Keep Reviver Seeds, Vile Seeds, and Violent Seeds ready."),
+        StoryChapterGuide(id: 20, chapter: "Chapter 20", title: "The Last Adventure", dungeon: "Temporal Pinnacle (Final Boss)", summary: "Defeat Primal Dialga at the summit, restore the Time Gears, and unlock the Post-Game + Special Episode 5!", tip: "Throw a Vile Seed + Sleep/X-Eye Seed at Primal Dialga on Turn 1, eat a Violent Seed, and unload linked moves.")
+    ]
+}

@@ -110,14 +110,16 @@ struct SavedCodeEntry: Identifiable, Codable, Hashable {
 }
 
 struct PMDGameData {
-    static let presets: [MissionPreset] = [
-        MissionPreset(title: "Golden Seed", subtitle: "+1 Level • Beach Cave B2F", icon: "sparkles", missionType: .rescueClient, dungeonID: 1, floor: 2, rewardType: .item, rewardItemID: 99),
-        MissionPreset(title: "Joy Seed", subtitle: "+1 Level • Beach Cave B3F", icon: "star.fill", missionType: .rescueClient, dungeonID: 1, floor: 3, rewardType: .item, rewardItemID: 103),
+        static let presets: [MissionPreset] = [
+        MissionPreset(title: "Blue Gummi", subtitle: "+7 IQ Water • Beach Cave B2F", icon: "drop.fill", missionType: .rescueClient, dungeonID: 1, floor: 2, rewardType: .item, rewardItemID: 120),
+        MissionPreset(title: "Wonder Gummi", subtitle: "+15 IQ Any • Beach Cave B2F", icon: "sparkles", missionType: .rescueClient, dungeonID: 1, floor: 2, rewardType: .item, rewardItemID: 133),
+        MissionPreset(title: "Nectar", subtitle: "+10 IQ Boost • Beach Cave B3F", icon: "drop.circle.fill", missionType: .rescueClient, dungeonID: 1, floor: 3, rewardType: .item, rewardItemID: 136),
+        MissionPreset(title: "Golden Seed", subtitle: "+5 Levels • Beach Cave B2F", icon: "star.fill", missionType: .rescueClient, dungeonID: 1, floor: 2, rewardType: .item, rewardItemID: 99),
+        MissionPreset(title: "Joy Seed", subtitle: "+1 Level • Beach Cave B3F", icon: "arrow.up.circle.fill", missionType: .rescueClient, dungeonID: 1, floor: 3, rewardType: .item, rewardItemID: 103),
         MissionPreset(title: "Ginseng", subtitle: "+Move Power • Beach Cave B2F", icon: "flame.fill", missionType: .rescueClient, dungeonID: 1, floor: 2, rewardType: .item, rewardItemID: 112),
-        MissionPreset(title: "Friend Bow", subtitle: "Boost Recruit • Beach Cave B3F", icon: "heart.fill", missionType: .rescueClient, dungeonID: 1, floor: 3, rewardType: .item, rewardItemID: 448),
-        MissionPreset(title: "Secret Slab", subtitle: "Unlock Legends • Beach Cave B2F", icon: "shield.lefthalf.filled", missionType: .rescueClient, dungeonID: 1, floor: 2, rewardType: .item, rewardItemID: 356),
-        MissionPreset(title: "Mystery Part", subtitle: "Unlock Legends • Beach Cave B3F", icon: "cube.fill", missionType: .rescueClient, dungeonID: 1, floor: 3, rewardType: .item, rewardItemID: 357),
-        MissionPreset(title: "Wonder Gummi", subtitle: "Max IQ Boost • Beach Cave B2F", icon: "drop.fill", missionType: .rescueClient, dungeonID: 1, floor: 2, rewardType: .item, rewardItemID: 133),
+        MissionPreset(title: "Friend Bow", subtitle: "+10% Recruit • Beach Cave B3F", icon: "heart.fill", missionType: .rescueClient, dungeonID: 1, floor: 3, rewardType: .item, rewardItemID: 448),
+        MissionPreset(title: "Secret Slab", subtitle: "Spawn Legends • Beach Cave B2F", icon: "shield.lefthalf.filled", missionType: .rescueClient, dungeonID: 1, floor: 2, rewardType: .item, rewardItemID: 356),
+        MissionPreset(title: "Mystery Part", subtitle: "Spawn Legends • Beach Cave B3F", icon: "cube.fill", missionType: .rescueClient, dungeonID: 1, floor: 3, rewardType: .item, rewardItemID: 357),
         MissionPreset(title: "Pokémon Egg", subtitle: "Nursery Egg • Beach Cave B3F", icon: "oval.fill", missionType: .rescueClient, dungeonID: 1, floor: 3, rewardType: .mysteryEgg, rewardItemID: 70)
     ]
 
@@ -291,3 +293,4 @@ struct PMDGameData {
         NamedID(id: 182, name: "Key")
     ]
 }
+

@@ -6,18 +6,33 @@ options:
 settings:
   base:
     SWIFT_VERSION: "5.9"
-    PRODUCT_BUNDLE_IDENTIFIER: com.pmdhelper.sky
     GENERATE_INFOPLIST_FILE: YES
-    ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
-    INFOPLIST_KEY_NSCameraUsageDescription: "Camera access is used to scan Wonder Mail S and SOS Mail passwords directly from your 3DS screen."
-    INFOPLIST_KEY_UILaunchScreen_Generation: YES
-    INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
 targets:
   PMDSkyHelper:
     type: application
     platform: iOS
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.pmdhelper.sky
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        INFOPLIST_KEY_NSCameraUsageDescription: "Camera access is used to scan Wonder Mail S and SOS Mail passwords directly from your 3DS screen."
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
     sources:
       - Sources
       - Assets.xcassets
       - path: Resources
         type: folder
+    dependencies:
+      - target: PMDSkyWidgetExtension
+  PMDSkyWidgetExtension:
+    type: app-extension
+    platform: iOS
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.pmdhelper.sky.widget
+        INFOPLIST_KEY_CFBundleDisplayName: "PMD Sky Widget"
+        INFOPLIST_KEY_NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    sources:
+      - WidgetExtension
