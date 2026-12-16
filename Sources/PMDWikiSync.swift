@@ -5,14 +5,14 @@ import UIKit
 final class OfflineWikiSyncManager: ObservableObject {
     static let shared = OfflineWikiSyncManager()
 
-    @AppStorage("pmdWikiCacheComplete_v1") var isCacheComplete: Bool = false
+    @AppStorage("pmdWikiCacheComplete_v2") var isCacheComplete: Bool = false
     @Published var isSyncing: Bool = false
     @Published var progress: Double = 0.0
     @Published var statusText: String = "Preparing Explorers of Sky Archive..."
     @Published var completedCount: Int = 0
     @Published var totalCount: Int = 0
 
-    private let cacheFolderName = "PMDWikiCache"
+    private let cacheFolderName = "PMDWikiCacheV2"
 
     var cacheDirectoryURL: URL {
         let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first!
@@ -23,16 +23,25 @@ final class OfflineWikiSyncManager: ObservableObject {
         return dir
     }
 
-    func localImageURL(for dexID: Int) -> URL {
+    func localPortraitURL(for dexID: Int) -> URL {
         cacheDirectoryURL.appendingPathComponent(String(format: "portrait_%04d.png", dexID))
     }
 
+    func localItemSpriteURL(for spriteKey: String) -> URL {
+        cacheDirectoryURL.appendingPathComponent("item_\(spriteKey).png")
+    }
+
     func cachedPortrait(for dexID: Int) -> UIImage? {
-        let url = localImageURL(for: dexID)
+        let url = localPortraitURL(for: dexID)
         guard FileManager.default.fileExists(atPath: url.path),
-              let data = try? Data(contentsOf: url) else {
-            return nil
-        }
+              let data = try? Data(contentsOf: url) else { return nil }
+        return UIImage(data: data)
+    }
+
+    func cachedItemSprite(for spriteKey: String) -> UIImage? {
+        let url = localItemSpriteURL(for: spriteKey)
+        guard FileManager.default.fileExists(atPath: url.path),
+              let data = try? Data(contentsOf: url) else { return nil }
         return UIImage(data: data)
     }
 
@@ -42,45 +51,61 @@ final class OfflineWikiSyncManager: ObservableObject {
         progress = 0.0
         completedCount = 0
 
-        let entries = PMDWikiDatabase.allSpriteDexIDs
-        totalCount = entries.count + 1
-        statusText = "Saving offline Explorers of Sky encyclopedia..."
+        let dexIDs = Array(1...493)
+        let itemSprites = PMDWikiDatabase.itemSpriteKeys
+        totalCount = dexIDs.count + itemSprites.count
+        statusText = "Downloading 493 Pokémon portraits & item sprites..."
 
-        // 1. Write structured offline JSON snapshot to disk
-        if let jsonData = try? JSONEncoder().encode(PMDWikiDatabase.snapshot) {
-            let dbURL = cacheDirectoryURL.appendingPathComponent("pmd_sky_wiki.json")
-            try? jsonData.write(to: dbURL, options: .atomic)
-        }
-        completedCount = 1
-        progress = Double(completedCount) / Double(max(totalCount, 1))
+        let config = URLSessionConfiguration.default
+        config.timeoutIntervalForRequest = 8
+        config.httpMaximumConnectionsPerHost = 12
+        let session = URLSession(configuration: config)
 
-        // 2. Download & cache PMDCollab portraits locally for offline viewing
-        let sessionConfig = URLSessionConfiguration.default
-        sessionConfig.timeoutIntervalForRequest = 8
-        sessionConfig.timeoutIntervalForResource = 12
-        let session = URLSession(configuration: sessionConfig)
-
-        for (dexID, name) in entries {
-            let dest = localImageURL(for: dexID)
-            statusText = "Caching \(name) portrait (\(completedCount)/\(totalCount))..."
-
+        // 1. Download item sprites from PokeAPI sprites repo
+        for (key, slug) in itemSprites {
+            let dest = localItemSpriteURL(for: key)
             if !FileManager.default.fileExists(atPath: dest.path) || force {
-                let padded = String(format: "%04d", dexID)
-                if let url = URL(string: "https://raw.githubusercontent.com/PMDCollab/SpriteCollab/master/portrait/\(padded)/Normal.png") {
-                    if let (data, resp) = try? await session.data(from: url),
-                       let http = resp as? HTTPURLResponse, (200...299).contains(http.statusCode),
-                       UIImage(data: data) != nil {
-                        try? data.write(to: dest, options: .atomic)
+                if let url = URL(string: "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/items/\(slug).png"),
+                   let (data, resp) = try? await session.data(from: url),
+                   let http = resp as? HTTPURLResponse, (200...299).contains(http.statusCode),
+                   UIImage(data: data) != nil {
+                    try? data.write(to: dest, options: .atomic)
+                }
+            }
+            completedCount += 1
+            progress = Double(completedCount) / Double(max(totalCount, 1))
+            statusText = "Caching item sprite: \(key) (\(completedCount)/\(totalCount))"
+        }
+
+        // 2. Download 493 PMDCollab portraits in batches of 16 for fast concurrent caching
+        let batchSize = 16
+        for startIdx in stride(from: 0, to: dexIDs.count, by: batchSize) {
+            let endIdx = min(startIdx + batchSize, dexIDs.count)
+            let batch = Array(dexIDs[startIdx..<endIdx])
+
+            await withTaskGroup(of: Void.self) { group in
+                for dexID in batch {
+                    let dest = localPortraitURL(for: dexID)
+                    if FileManager.default.fileExists(atPath: dest.path) && !force { continue }
+                    group.addTask {
+                        let padded = String(format: "%04d", dexID)
+                        guard let url = URL(string: "https://raw.githubusercontent.com/PMDCollab/SpriteCollab/master/portrait/\(padded)/Normal.png") else { return }
+                        if let (data, resp) = try? await session.data(from: url),
+                           let http = resp as? HTTPURLResponse, (200...299).contains(http.statusCode),
+                           UIImage(data: data) != nil {
+                            try? data.write(to: dest, options: .atomic)
+                        }
                     }
                 }
             }
 
-            completedCount += 1
+            completedCount += batch.count
             progress = Double(completedCount) / Double(max(totalCount, 1))
+            statusText = "Caching PMD portraits #\(batch.first ?? 1)–#\(batch.last ?? 493) (\(completedCount)/\(totalCount))"
         }
 
-        statusText = "Offline Archive Ready!"
-        try? await Task.sleep(nanoseconds: 350_000_000)
+        statusText = "All 493 Portraits & Item Sprites Cached!"
+        try? await Task.sleep(nanoseconds: 300_000_000)
         isCacheComplete = true
         isSyncing = false
     }
@@ -121,6 +146,44 @@ struct CachedPokemonPortrait: View {
     }
 }
 
+struct CachedItemSpriteView: View {
+    let spriteKey: String
+    let tintColor: Color
+    var size: CGFloat = 44
+
+    @ObservedObject private var syncMgr = OfflineWikiSyncManager.shared
+    @ObservedObject private var themeMgr = PMDThemeManager.shared
+
+    var body: some View {
+        let t = themeMgr.current
+        Group {
+            if let uiImg = syncMgr.cachedItemSprite(for: spriteKey) {
+                Image(uiImage: uiImg)
+                    .interpolation(.none)
+                    .resizable()
+                    .scaledToFit()
+                    .padding(4)
+            } else {
+                // Crisp PMD-style emblem fallback if offline during initial sync
+                ZStack {
+                    Circle().fill(tintColor.opacity(0.22))
+                    Image(systemName: PMDWikiDatabase.fallbackIcon(for: spriteKey))
+                        .font(.system(size: size * 0.44, weight: .bold))
+                        .foregroundColor(tintColor)
+                }
+                .padding(4)
+            }
+        }
+        .frame(width: size, height: size)
+        .background(t.background.opacity(0.7))
+        .cornerRadius(10)
+        .overlay(
+            RoundedRectangle(cornerRadius: 10)
+                .stroke(tintColor.opacity(0.6), lineWidth: 1.2)
+        )
+    }
+}
+
 struct FirstLaunchSyncOverlay: View {
     @ObservedObject var syncMgr = OfflineWikiSyncManager.shared
     @ObservedObject var themeMgr = PMDThemeManager.shared
@@ -146,12 +209,12 @@ struct FirstLaunchSyncOverlay: View {
                         .tracking(1.5)
                         .foregroundColor(t.gold)
 
-                    Text("Preparing Offline Wiki & Portraits")
+                    Text("Downloading Full Visual Wiki")
                         .font(.title3.bold())
                         .foregroundColor(t.primaryText)
                         .multilineTextAlignment(.center)
 
-                    Text("Downloading Pokémon portraits and caching the full PMD database so everything works 100% offline.")
+                    Text("Caching all 493 Pokémon portraits and item sprites locally so the entire companion works 100% offline.")
                         .font(.caption)
                         .foregroundColor(t.secondaryText)
                         .multilineTextAlignment(.center)

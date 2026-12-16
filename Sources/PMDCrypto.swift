@@ -301,3 +301,93 @@ enum MailConversionError: LocalizedError {
         }
     }
 }
+
+struct DecodedWonderMail {
+    let region: String
+    let missionType: String
+    let dungeonName: String
+    let floor: Int
+    let clientName: String
+    let targetName: String
+    let rewardType: String
+    let rewardItemName: String
+    let checksumValid: Bool
+}
+
+extension PMDCrypto {
+    static func decodeWonderMailS(_ input: String) -> Result<DecodedWonderMail, MailConversionError> {
+        let clean = sanitizeScannedPassword(input, expectedLength: 34)
+        guard clean.count == 34 else {
+            return .failure(.invalidLength(expected: 34, actual: clean.count))
+        }
+
+        let scrambled = Array(clean)
+        var unscrambled = [Character](repeating: skyCharset[0], count: 34)
+        for i in 0..<34 {
+            unscrambled[wmsSwapOrder[i]] = scrambled[i]
+        }
+
+        var rawBytes = [UInt8](repeating: 0, count: 17)
+        for (charIdx, ch) in unscrambled.enumerated() {
+            guard let val = skyCharset.firstIndex(of: ch) else {
+                return .failure(.invalidCharacter(ch))
+            }
+            for bit in 0..<5 {
+                let bitPos = charIdx * 5 + bit
+                let byteIdx = bitPos / 8
+                let bitOffset = bitPos % 8
+                if ((val >> bit) & 1) == 1 && byteIdx < rawBytes.count {
+                    rawBytes[byteIdx] |= UInt8(1 << bitOffset)
+                }
+            }
+        }
+
+        let storedCRC = UInt32(rawBytes[0])
+            | (UInt32(rawBytes[1]) << 8)
+            | (UInt32(rawBytes[2]) << 16)
+            | (UInt32(rawBytes[3]) << 24)
+
+        let cipher = cipherTable()
+        let ptrStart = Int(rawBytes[0])
+        for i in 4..<17 {
+            rawBytes[i] = rawBytes[i] &- cipher[(ptrStart + (i - 4)) & 0xFF]
+        }
+
+        let validCRC = storedCRC == computeCRC32(Array(rawBytes[4..<17]))
+
+        let mTypeRaw = Int(rawBytes[4] & 0x0F)
+        let rTypeRaw = Int((rawBytes[4] >> 4) & 0x0F)
+        let dungeonID = Int(rawBytes[5])
+        let floor = Int(rawBytes[6])
+        let clientID = Int(rawBytes[7]) | ((Int(rawBytes[8]) & 0x03) << 8)
+        let targetID = ((Int(rawBytes[8]) >> 2) & 0x3F) | ((Int(rawBytes[9]) & 0x0F) << 6)
+        let rewardItemID = Int(rawBytes[11]) | ((Int(rawBytes[12]) & 0x03) << 8)
+
+        let regionLabel: String
+        switch rawBytes[16] {
+        case 0x10: regionLabel = "USA / AU (C2SE)"
+        case 0x11: regionLabel = "Europe (C2SP)"
+        case 0x12: regionLabel = "Japan (C2SJ)"
+        default:   regionLabel = String(format: "Unknown (0x%02X)", rawBytes[16])
+        }
+
+        let mTitle = MissionType(rawValue: mTypeRaw)?.title ?? "Mission #\(mTypeRaw)"
+        let rTitle = RewardType(rawValue: rTypeRaw)?.title ?? "Reward #\(rTypeRaw)"
+        let dName = PMDGameData.dungeons.first(where: { $0.id == dungeonID })?.name ?? "Dungeon #\(dungeonID)"
+        let cName = PMDWikiDatabase.pokemonName(for: clientID)
+        let tName = PMDWikiDatabase.pokemonName(for: targetID)
+        let itemName = PMDGameData.items.first(where: { $0.id == rewardItemID })?.name ?? "Item #\(rewardItemID)"
+
+        return .success(DecodedWonderMail(
+            region: regionLabel,
+            missionType: mTitle,
+            dungeonName: dName,
+            floor: floor,
+            clientName: cName,
+            targetName: tName,
+            rewardType: rTitle,
+            rewardItemName: itemName,
+            checksumValid: validCRC
+        ))
+    }
+}

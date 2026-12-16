@@ -123,10 +123,19 @@ struct ContentView: View {
                             Label("Wonder Mail S", systemImage: "envelope.badge.fill")
                         }
 
-                        PMDWikiView()
+                                                PMDWikiView()
                             .tabItem {
                                 Label("Sky Wiki", systemImage: "book.closed.fill")
                             }
+
+                        PMDToolsView(
+                            onSaveCode: { title, code in
+                                addSavedEntry(title: title, category: "Wonder Mail S", region: selectedRegion.wrappedValue, code: code)
+                            }
+                        )
+                        .tabItem {
+                            Label("Tools", systemImage: "wrench.and.screwdriver.fill")
+                        }
 
                         SavedHistoryView(
                             entries: savedEntries,
@@ -720,4 +729,5 @@ struct SavedHistoryView: View {
         onUpdate(list)
     }
 }
+
 

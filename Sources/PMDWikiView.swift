@@ -1,23 +1,40 @@
 ﻿import SwiftUI
 
 enum WikiCategory: String, CaseIterable, Identifiable {
+    case pokedex = "Pokédex (493)"
     case starters = "Starters"
+    case items = "Items & Sprites"
     case dungeons = "Dungeons"
     case bosses = "Bosses"
-    case items = "Items & Gummis"
     case iqSkills = "IQ & Ranks"
 
     var id: String { rawValue }
 
     var icon: String {
         switch self {
+        case .pokedex:  return "square.grid.2x2.fill"
         case .starters: return "pawprint.fill"
+        case .items:    return "bag.fill"
         case .dungeons: return "map.fill"
         case .bosses:   return "flame.fill"
-        case .items:    return "bag.fill"
         case .iqSkills: return "brain.head.profile"
         }
     }
+}
+
+struct BundledPokemonEntry: Identifiable, Codable, Hashable {
+    let id: Int
+    let name: String
+    let types: [String]
+    let iqGroup: String
+    let hp: Int
+    let atk: Int
+    let def: Int
+    let spAtk: Int
+    let spDef: Int
+    let spd: Int
+    let baseRecruitRate: Double
+    let recruitNote: String
 }
 
 struct WikiStarterEntry: Identifiable, Codable {
@@ -26,6 +43,7 @@ struct WikiStarterEntry: Identifiable, Codable {
     let type: String
     let iqGroup: String
     let role: String
+    let nature: String
     let signatureMove: String
     let notes: String
 }
@@ -52,7 +70,9 @@ struct WikiBossEntry: Identifiable, Codable {
 struct WikiItemEntry: Identifiable, Codable {
     let id: String
     let name: String
+    let spriteKey: String
     let category: String
+    let buyPrice: String
     let effect: String
     let howToGet: String
 }
@@ -71,50 +91,114 @@ struct WikiRankEntry: Identifiable, Codable {
     let storageSlots: String
 }
 
-struct PMDWikiSnapshot: Codable {
-    let starters: [WikiStarterEntry]
-    let dungeons: [WikiDungeonEntry]
-    let bosses: [WikiBossEntry]
-    let items: [WikiItemEntry]
-    let iqGroups: [WikiIQGroupEntry]
-    let ranks: [WikiRankEntry]
-}
-
 struct PMDWikiDatabase {
-    static let allSpriteDexIDs: [(Int, String)] = [
-        (1, "Bulbasaur"), (4, "Charmander"), (7, "Squirtle"), (25, "Pikachu"),
-        (37, "Vulpix"), (52, "Meowth"), (54, "Psyduck"), (104, "Cubone"),
-        (133, "Eevee"), (152, "Chikorita"), (155, "Cyndaquil"), (158, "Totodile"),
-        (231, "Phanpy"), (252, "Treecko"), (255, "Torchic"), (258, "Mudkip"),
-        (300, "Skitty"), (387, "Turtwig"), (390, "Chimchar"), (393, "Piplup"),
-        (403, "Shinx"), (446, "Munchlax"), (447, "Riolu"),
-        (40, "Wigglytuff"), (441, "Chatot"), (253, "Grovyle"), (477, "Dusknoir"),
-        (483, "Dialga"), (484, "Palkia"), (491, "Darkrai"), (492, "Shaymin"),
-        (490, "Manaphy"), (488, "Cresselia"), (384, "Rayquaza"), (150, "Mewtwo")
+    static let pokedex: [BundledPokemonEntry] = {
+        if let url = Bundle.main.url(forResource: "pmd_pokedex_493", withExtension: "json", subdirectory: "Resources"),
+           let data = try? Data(contentsOf: url),
+           let decoded = try? JSONDecoder().decode([BundledPokemonEntry].self, from: data),
+           !decoded.isEmpty {
+            return decoded
+        }
+        return PMDGameData.pokemon.map {
+            BundledPokemonEntry(id: $0.id, name: $0.name, types: ["Normal"], iqGroup: "A", hp: 65, atk: 65, def: 65, spAtk: 65, spDef: 65, spd: 65, baseRecruitRate: 8.2, recruitNote: "Standard dungeon recruitment.")
+        }
+    }()
+
+    static func pokemonName(for dexID: Int) -> String {
+        pokedex.first(where: { $0.id == dexID })?.name ?? "Pokémon #\(dexID)"
+    }
+
+    static let itemSpriteKeys: [(String, String)] = [
+        ("reviver_seed", "revival-herb"),
+        ("golden_seed", "miracle-seed"),
+        ("joy_seed", "energy-root"),
+        ("pure_seed", "white-herb"),
+        ("violent_seed", "power-herb"),
+        ("vile_seed", "mental-herb"),
+        ("oran_berry", "oran-berry"),
+        ("sitrus_berry", "sitrus-berry"),
+        ("pecha_berry", "pecha-berry"),
+        ("cheri_berry", "cheri-berry"),
+        ("apple", "leftovers"),
+        ("golden_apple", "golden-razz-berry"),
+        ("nectar", "honey"),
+        ("ginseng", "hp-up"),
+        ("wonder_gummi", "rare-candy"),
+        ("red_gummi", "occa-berry"),
+        ("blue_gummi", "passho-berry"),
+        ("grass_gummi", "rindo-berry"),
+        ("yellow_gummi", "wacan-berry"),
+        ("sky_gummi", "coba-berry"),
+        ("royal_gummi", "haban-berry"),
+        ("friend_bow", "destiny-knot"),
+        ("golden_mask", "amulet-coin"),
+        ("xray_specs", "wide-lens"),
+        ("mobile_scarf", "choice-scarf"),
+        ("tight_belt", "black-belt"),
+        ("space_globe", "adamant-orb"),
+        ("secret_slab", "odd-keystone"),
+        ("escape_orb", "smoke-ball"),
+        ("luminous_orb", "light-ball"),
+        ("link_cable", "dubious-disc"),
+        ("sun_ribbon", "sun-stone"),
+        ("lunar_ribbon", "moon-stone"),
+        ("gracidea", "gracidea")
+    ]
+
+    static func fallbackIcon(for key: String) -> String {
+        if key.contains("seed") { return "leaf.circle.fill" }
+        if key.contains("berry") { return "drop.circle.fill" }
+        if key.contains("gummi") { return "hexagon.fill" }
+        if key.contains("orb") { return "circle.hexagongrid.fill" }
+        if key.contains("bow") || key.contains("scarf") || key.contains("ribbon") { return "gift.fill" }
+        return "sparkles"
+    }
+
+    static let items: [WikiItemEntry] = [
+        WikiItemEntry(id: "i1", name: "Reviver Seed", spriteKey: "reviver_seed", category: "Seeds", buyPrice: "800 Poké", effect: "Automatically revives a fainted teammate with full HP, PP, and cured status.", howToGet: "Kecleon Shops, Dojo, Wonder Mail S"),
+        WikiItemEntry(id: "i2", name: "Golden Seed", spriteKey: "golden_seed", category: "Seeds", buyPrice: "6,000 Poké", effect: "Raises the consumer's Level by +5 in Explorers of Sky (or +1 in earlier versions).", howToGet: "Zero Isle, Wonder Mail S Presets"),
+        WikiItemEntry(id: "i3", name: "Joy Seed", spriteKey: "joy_seed", category: "Seeds", buyPrice: "3,000 Poké", effect: "Raises the consumer's Level by +1 immediately.", howToGet: "Kecleon Shops, Treasure Boxes, Wonder Mail S"),
+        WikiItemEntry(id: "i4", name: "Pure Seed", spriteKey: "pure_seed", category: "Seeds", buyPrice: "600 Poké", effect: "Warps the user directly to the stairs room on the current floor.", howToGet: "Kecleon Shops, Dungeons"),
+        WikiItemEntry(id: "i5", name: "Violent Seed", spriteKey: "violent_seed", category: "Seeds", buyPrice: "600 Poké", effect: "Maximizes both Attack and Special Attack (+10 stages) for the entire floor.", howToGet: "Kecleon Shops, Boss Prep"),
+        WikiItemEntry(id: "i6", name: "Vile Seed", spriteKey: "vile_seed", category: "Seeds", buyPrice: "600 Poké", effect: "Drops target's Defense and Special Defense to minimum—devastating on Primal Dialga.", howToGet: "Kecleon Shops, Dungeons"),
+        WikiItemEntry(id: "i7", name: "Oran Berry & Sitrus Berry", spriteKey: "oran_berry", category: "Berries", buyPrice: "50 / 500 Poké", effect: "Oran restores 100 HP; Sitrus restores 100 HP and permanently increases Max HP by +2 if eaten at full HP.", howToGet: "Every Dungeon, Kecleon Shops"),
+        WikiItemEntry(id: "i8", name: "Wonder Gummi", spriteKey: "wonder_gummi", category: "Gummis & Drinks", buyPrice: "1,500 Poké", effect: "+15 IQ to ANY Pokémon type, plus huge stat boosts when blended at Spinda's Café.", howToGet: "Marine Resort, Zero Isle, Wonder Mail S"),
+        WikiItemEntry(id: "i9", name: "Type Gummis (17 Colors)", spriteKey: "royal_gummi", category: "Gummis & Drinks", buyPrice: "800 Poké", effect: "Same type: +7 IQ | Super-effective: +4 IQ | Neutral: +3 IQ | Resist: +2 IQ | Immune: +1 IQ.", howToGet: "Kecleon Shops, Spinda's Café"),
+        WikiItemEntry(id: "i10", name: "Ginseng & Nectar", spriteKey: "ginseng", category: "Gummis & Drinks", buyPrice: "2,000 Poké", effect: "Ginseng permanently boosts the power of the user's first linked/set move by +1 (or +3). Nectar grants +10 IQ.", howToGet: "Post-game Dungeons, Spinda's Café"),
+        WikiItemEntry(id: "i11", name: "Golden Mask / Amber Tear", spriteKey: "golden_mask", category: "Recruit Gear", buyPrice: "9,999 Poké", effect: "Adds +24% recruitment bonus—essential for recruiting Kecleon (-33.9% base rate).", howToGet: "Zero Isle North B75F / Zero Isle West B40F"),
+        WikiItemEntry(id: "i12", name: "Friend Bow", spriteKey: "friend_bow", category: "Recruit Gear", buyPrice: "3,500 Poké", effect: "Adds +10% recruitment bonus when held by the team leader.", howToGet: "Mt. Travail / Spinda's Café / Wonder Mail S"),
+        WikiItemEntry(id: "i13", name: "Secret Slab & Mystery Part", spriteKey: "secret_slab", category: "Legend Unlocks", buyPrice: "4,000 Poké", effect: "Keep in Treasure Bag to spawn Mew, Celebi, Lugia, Ho-Oh, Latias, Latios, Darkrai, and Deoxys.", howToGet: "Challenge Letter Missions or Wonder Mail S"),
+        WikiItemEntry(id: "i14", name: "X-Ray Specs", spriteKey: "xray_specs", category: "Held Gear", buyPrice: "4,500 Poké", effect: "Reveals all enemy and item locations across the entire floor map.", howToGet: "Kecleon Shops, Treasure Boxes"),
+        WikiItemEntry(id: "i15", name: "Mobile Scarf", spriteKey: "mobile_scarf", category: "Held Gear", buyPrice: "5,000 Poké", effect: "Lets the holder walk through walls, water, and lava (drains Belly faster).", howToGet: "Kecleon Shops, Post-Game Dungeons"),
+        WikiItemEntry(id: "i16", name: "Tight Belt", spriteKey: "tight_belt", category: "Held Gear", buyPrice: "4,000 Poké", effect: "Prevents Belly from dropping while walking (except when passing through walls).", howToGet: "Zero Isle, Treasure Boxes"),
+        WikiItemEntry(id: "i17", name: "Space Globe (3★ Exclusive)", spriteKey: "space_globe", category: "Exclusive 1★–3★", buyPrice: "Trade Only", effect: "Doubles the damage of ALL moves used by the holder regardless of Pokémon species.", howToGet: "Destiny Tower 99F or Spinda's Café Swap"),
+        WikiItemEntry(id: "i18", name: "Escape Orb & Luminous Orb", spriteKey: "escape_orb", category: "Orbs", buyPrice: "150 / 300 Poké", effect: "Escape Orb safely exits a dungeon keeping all items/money. Luminous Orb reveals the entire floor map.", howToGet: "Kecleon Shops, Dungeons"),
+        WikiItemEntry(id: "i19", name: "Link Cable, Sun & Lunar Ribbon", spriteKey: "link_cable", category: "Evolution", buyPrice: "3,000 Poké", effect: "Trigger trade/happiness evolutions at Luminous Spring (e.g., Riolu → Lucario with Sun Ribbon + 2★ IQ).", howToGet: "Kecleon Shops, Post-Game Dungeons"),
+        WikiItemEntry(id: "i20", name: "Gracidea", spriteKey: "gracidea", category: "Special", buyPrice: "Key Item", effect: "Transforms Shaymin into Sky Forme inside dungeons (Grass/Flying type with Serene Grace).", howToGet: "Sky Peak Summit / Shaymin Village")
     ]
 
     static let starters: [WikiStarterEntry] = [
-        WikiStarterEntry(id: 25, name: "Pikachu", type: "Electric", iqGroup: "D", role: "Hero / Partner", signatureMove: "Discharge / Agility", notes: "Room-wide Discharge + Agility makes Pikachu one of the strongest story & Monster House clearers."),
-        WikiStarterEntry(id: 447, name: "Riolu", type: "Fighting", iqGroup: "C", role: "Hero Only", signatureMove: "Focus Punch / Force Palm", notes: "Exclusive to Explorers of Sky! High offenses and IQ Group C (Concentrator, Intimidator)."),
-        WikiStarterEntry(id: 403, name: "Shinx", type: "Electric", iqGroup: "C", role: "Hero / Partner", signatureMove: "Discharge / Crunch", notes: "Exclusive to Explorers of Sky! Intimidate ability + room-wide Discharge."),
-        WikiStarterEntry(id: 37, name: "Vulpix", type: "Fire", iqGroup: "G", role: "Hero / Partner", signatureMove: "Imprison / Flamethrower", notes: "Exclusive to Explorers of Sky! Imprison completely shuts down tough bosses like Dialga."),
-        WikiStarterEntry(id: 133, name: "Eevee", type: "Normal", iqGroup: "F", role: "Hero / Partner", signatureMove: "Adaptability Tackle / Shadow Ball", notes: "Exclusive to Explorers of Sky! Adaptability doubles STAB damage; note Run Away at low HP."),
-        WikiStarterEntry(id: 231, name: "Phanpy", type: "Ground", iqGroup: "E", role: "Hero / Partner", signatureMove: "Rollout / Earthquake", notes: "Exclusive to Explorers of Sky! Multi-hit Rollout shreds bosses; Pickup finds extra items."),
-        WikiStarterEntry(id: 300, name: "Skitty", type: "Normal", iqGroup: "G", role: "Hero / Partner", signatureMove: "DoubleSlap / Sing / Blizzard", notes: "Normalize boosts every move with STAB; DoubleSlap + Sing trivializes boss fights."),
-        WikiStarterEntry(id: 1, name: "Bulbasaur", type: "Grass / Poison", iqGroup: "F", role: "Hero / Partner", signatureMove: "Sleep Powder / Razor Leaf", notes: "Sleep Powder + Razor Leaf crits + immunity to poison make dungeons effortless."),
-        WikiStarterEntry(id: 4, name: "Charmander", type: "Fire", iqGroup: "C", role: "Hero / Partner", signatureMove: "Smokescreen / Heat Wave", notes: "Smokescreen inflicts Whiffer status on bosses, preventing them from landing hits."),
-        WikiStarterEntry(id: 7, name: "Squirtle", type: "Water", iqGroup: "E", role: "Hero / Partner", signatureMove: "Bubble / Hydro Pump / Blizzard", notes: "High bulk and access to Blizzard TM for full-room clearing."),
-        WikiStarterEntry(id: 152, name: "Chikorita", type: "Grass", iqGroup: "H", role: "Hero / Partner", signatureMove: "Razor Leaf / Aromatherapy", notes: "IQ Group H grants Fast Friend & Map Surveyor; great team support."),
-        WikiStarterEntry(id: 155, name: "Cyndaquil", type: "Fire", iqGroup: "C", role: "Hero / Partner", signatureMove: "Smokescreen / Lava Plume", notes: "Smokescreen + Lava Plume makes boss fights and Monster Houses safe."),
-        WikiStarterEntry(id: 158, name: "Totodile", type: "Water", iqGroup: "E", role: "Hero / Partner", signatureMove: "Ice Fang / Crunch / Blizzard", notes: "Strong physical movepool with Ice Fang for Grass/Dragon coverage."),
-        WikiStarterEntry(id: 252, name: "Treecko", type: "Grass", iqGroup: "D", role: "Hero / Partner", signatureMove: "Agility / Giga Drain / Bullet Seed", notes: "Agility + multi-hit Bullet Seed gives unmatched boss DPS."),
-        WikiStarterEntry(id: 255, name: "Torchic", type: "Fire", iqGroup: "C", role: "Hero / Partner", signatureMove: "Mirror Move / Flamethrower", notes: "Mirror Move reflects boss attacks back while nullifying incoming damage."),
-        WikiStarterEntry(id: 258, name: "Mudkip", type: "Water", iqGroup: "E", role: "Hero / Partner", signatureMove: "Endeavor / Mud-Slap / Blizzard", notes: "Mud-Slap drops boss accuracy; Endeavor chunks high-HP bosses."),
-        WikiStarterEntry(id: 387, name: "Turtwig", type: "Grass", iqGroup: "E", role: "Hero / Partner", signatureMove: "Razor Leaf / Synthesis / Bite", notes: "Tanky frontline starter with reliable self-healing."),
-        WikiStarterEntry(id: 390, name: "Chimchar", type: "Fire", iqGroup: "C", role: "Hero / Partner", signatureMove: "Fury Swipes / Flamethrower", notes: "Multi-hit Fury Swipes + Nasty Plot scales rapidly."),
-        WikiStarterEntry(id: 393, name: "Piplup", type: "Water", iqGroup: "F", role: "Hero / Partner", signatureMove: "BubbleBeam / Drill Peck / Blizzard", notes: "IQ Group F gives Gap Prober and great coverage."),
-        WikiStarterEntry(id: 446, name: "Munchlax", type: "Normal", iqGroup: "E", role: "Partner Only", signatureMove: "Metronome / Body Slam", notes: "High HP pool; Pickup ability generates free items every floor."),
-        WikiStarterEntry(id: 52, name: "Meowth", type: "Normal", iqGroup: "G", role: "Partner Only", signatureMove: "Fake Out / Fury Swipes", notes: "Technician boosts Fake Out & Fury Swipes; Pickup finds extra loot.")
+        WikiStarterEntry(id: 25, name: "Pikachu", type: "Electric", iqGroup: "D", role: "Hero / Partner", nature: "Brave (M) / Hasty (F)", signatureMove: "Discharge / Agility", notes: "Room-wide Discharge + Agility makes Pikachu one of the strongest story & Monster House clearers."),
+        WikiStarterEntry(id: 447, name: "Riolu", type: "Fighting", iqGroup: "C", role: "Hero Only", nature: "Sassy (M) / Bold (F)", signatureMove: "Focus Punch / Force Palm", notes: "Exclusive to Explorers of Sky! High offenses and IQ Group C (Concentrator, Intimidator)."),
+        WikiStarterEntry(id: 403, name: "Shinx", type: "Electric", iqGroup: "C", role: "Hero / Partner", nature: "Hasty (M) / Quiet (F)", signatureMove: "Discharge / Crunch", notes: "Exclusive to Explorers of Sky! Intimidate ability + room-wide Discharge."),
+        WikiStarterEntry(id: 37, name: "Vulpix", type: "Fire", iqGroup: "G", role: "Hero / Partner", nature: "Relaxed (F Only)", signatureMove: "Imprison / Flamethrower", notes: "Exclusive to Explorers of Sky! Imprison completely shuts down tough bosses like Dialga."),
+        WikiStarterEntry(id: 133, name: "Eevee", type: "Normal", iqGroup: "F", role: "Hero / Partner", nature: "Jolly (F Only)", signatureMove: "Adaptability Tackle / Shadow Ball", notes: "Exclusive to Explorers of Sky! Adaptability doubles STAB damage; watch out for Run Away at low HP."),
+        WikiStarterEntry(id: 231, name: "Phanpy", type: "Ground", iqGroup: "E", role: "Hero / Partner", nature: "Relaxed (M Only)", signatureMove: "Rollout / Earthquake", notes: "Exclusive to Explorers of Sky! Multi-hit Rollout shreds bosses; Pickup finds extra items."),
+        WikiStarterEntry(id: 300, name: "Skitty", type: "Normal", iqGroup: "G", role: "Hero / Partner", nature: "Naive (F Only)", signatureMove: "DoubleSlap / Sing / Blizzard", notes: "Normalize boosts every move with STAB; DoubleSlap + Sing trivializes boss fights."),
+        WikiStarterEntry(id: 1, name: "Bulbasaur", type: "Grass / Poison", iqGroup: "F", role: "Hero / Partner", nature: "Lonely (M) / Docile (F)", signatureMove: "Sleep Powder / Razor Leaf", notes: "Sleep Powder + Razor Leaf crits + immunity to poison make dungeons effortless."),
+        WikiStarterEntry(id: 4, name: "Charmander", type: "Fire", iqGroup: "C", role: "Hero / Partner", nature: "Docile (M) / Brave (F)", signatureMove: "Smokescreen / Heat Wave", notes: "Smokescreen inflicts Whiffer status on bosses, preventing them from landing hits."),
+        WikiStarterEntry(id: 7, name: "Squirtle", type: "Water", iqGroup: "E", role: "Hero / Partner", nature: "Quirky (M) / Bold (F)", signatureMove: "Bubble / Hydro Pump / Blizzard", notes: "High bulk and access to Blizzard TM for full-room clearing."),
+        WikiStarterEntry(id: 152, name: "Chikorita", type: "Grass", iqGroup: "H", role: "Hero / Partner", nature: "Calm (M) / Quiet (F)", signatureMove: "Razor Leaf / Aromatherapy", notes: "IQ Group H grants Fast Friend & Map Surveyor; great team support."),
+        WikiStarterEntry(id: 155, name: "Cyndaquil", type: "Fire", iqGroup: "C", role: "Hero / Partner", nature: "Timid (M) / Calm (F)", signatureMove: "Smokescreen / Lava Plume", notes: "Smokescreen + Lava Plume makes boss fights and Monster Houses safe."),
+        WikiStarterEntry(id: 158, name: "Totodile", type: "Water", iqGroup: "E", role: "Hero / Partner", nature: "Jolly (M) / Sassy (F)", signatureMove: "Ice Fang / Crunch / Blizzard", notes: "Strong physical movepool with Ice Fang for Grass/Dragon coverage."),
+        WikiStarterEntry(id: 252, name: "Treecko", type: "Grass", iqGroup: "D", role: "Hero / Partner", nature: "Quiet (M) / Hardy (F)", signatureMove: "Agility / Giga Drain / Bullet Seed", notes: "Agility + multi-hit Bullet Seed gives unmatched boss DPS."),
+        WikiStarterEntry(id: 255, name: "Torchic", type: "Fire", iqGroup: "C", role: "Hero / Partner", nature: "Hardy (M) / Rash (F)", signatureMove: "Mirror Move / Flamethrower", notes: "Mirror Move reflects boss attacks back while nullifying incoming damage."),
+        WikiStarterEntry(id: 258, name: "Mudkip", type: "Water", iqGroup: "E", role: "Hero / Partner", nature: "Rash (M) / Lonely (F)", signatureMove: "Endeavor / Mud-Slap / Blizzard", notes: "Mud-Slap drops boss accuracy; Endeavor chunks high-HP bosses."),
+        WikiStarterEntry(id: 387, name: "Turtwig", type: "Grass", iqGroup: "E", role: "Hero / Partner", nature: "Bold (M) / Timid (F)", signatureMove: "Razor Leaf / Synthesis / Bite", notes: "Tanky frontline starter with reliable self-healing."),
+        WikiStarterEntry(id: 390, name: "Chimchar", type: "Fire", iqGroup: "C", role: "Hero / Partner", nature: "Naive (M) / Impish (F)", signatureMove: "Fury Swipes / Flamethrower", notes: "Multi-hit Fury Swipes + Nasty Plot scales rapidly."),
+        WikiStarterEntry(id: 393, name: "Piplup", type: "Water", iqGroup: "F", role: "Hero / Partner", nature: "Impish (M) / Quirky (F)", signatureMove: "BubbleBeam / Drill Peck / Blizzard", notes: "IQ Group F gives Gap Prober and great coverage."),
+        WikiStarterEntry(id: 446, name: "Munchlax", type: "Normal", iqGroup: "E", role: "Partner Only", nature: "Partner Choice", signatureMove: "Metronome / Body Slam", notes: "High HP pool; Pickup ability generates free items every floor."),
+        WikiStarterEntry(id: 52, name: "Meowth", type: "Normal", iqGroup: "G", role: "Partner Only", nature: "Partner Choice", signatureMove: "Fake Out / Fury Swipes", notes: "Technician boosts Fake Out & Fury Swipes; Pickup finds extra loot.")
     ]
 
     static let dungeons: [WikiDungeonEntry] = [
@@ -139,17 +223,6 @@ struct PMDWikiDatabase {
         WikiBossEntry(id: 484, name: "Palkia", location: "Spacial Rift Bottom", hp: "~750 HP", types: "Water / Dragon", strategy: "Spacial Rend is deadly; Palkia starts in a corridor—use Smokescreen or Sleep Seeds immediately."),
         WikiBossEntry(id: 486, name: "Regigigas & Guardians", location: "Aegis Cave Pit", hp: "~600 HP", types: "Normal", strategy: "Clear the 4 Hitmonlee and 4 Bronzong with room moves or Petrify/Foe-Hold Orbs before focusing Regigigas."),
         WikiBossEntry(id: 253, name: "Grovyle", location: "Crystal Crossing", hp: "~450 HP", types: "Grass", strategy: "Leaf Blade hits hard. Use Fire/Ice/Flying moves or Stun/Sleep Seeds.")
-    ]
-
-    static let items: [WikiItemEntry] = [
-        WikiItemEntry(id: "i1", name: "Wonder Gummi", category: "Gummi / IQ", effect: "+15 IQ to ANY Pokémon type (and huge stat boosts at Spinda's Café).", howToGet: "Wonder Mail S, Zero Isle, Marine Resort"),
-        WikiItemEntry(id: "i2", name: "Type Gummis (17 Colors)", category: "Gummi / IQ", effect: "Matching type: +7 IQ | Super-effective: +4 IQ | Neutral: +3 IQ | Not very effective: +2 IQ | No effect: +1 IQ.", howToGet: "Kecleon Shops, Dungeons, Spinda's Café"),
-        WikiItemEntry(id: "i3", name: "Golden Mask / Amber Tear", category: "Recruit Gear", effect: "Increases Pokémon recruitment rate by +24% (stacks with Friend Bow +10% and Fast Friend +1%).", howToGet: "Zero Isle North B75F / Zero Isle West B40F"),
-        WikiItemEntry(id: "i4", name: "Secret Slab & Mystery Part", category: "Legend Unlocks", effect: "Carry in Treasure Bag to spawn Mew, Celebi, Lugia, Ho-Oh, Latios, Latias, Darkrai, and Deoxys in dungeons.", howToGet: "Challenge Letter Missions or Wonder Mail S"),
-        WikiItemEntry(id: "i5", name: "Space Globe", category: "Exclusive 3★", effect: "Doubles the power of ALL moves used by the holder (regardless of type).", howToGet: "Destiny Tower 99F or Spinda's Café Swap"),
-        WikiItemEntry(id: "i6", name: "X-Ray Specs", category: "Held Item", effect: "Reveals all enemies and items on the entire floor map.", howToGet: "Kecleon Shops, Treasure Boxes"),
-        WikiItemEntry(id: "i7", name: "Mobile Scarf", category: "Held Item", effect: "Allows walking through walls and over water/lava (burns Belly faster).", howToGet: "Kecleon Shops, Post-Game Dungeons"),
-        WikiItemEntry(id: "i8", name: "Reviver Seed & Golden Seed", category: "Seeds", effect: "Reviver Seed automatically revives a fainted teammate with full HP/PP. Golden Seed grants +1 Level immediately.", howToGet: "Kecleon Shops, Wonder Mail S Presets")
     ]
 
     static let iqGroups: [WikiIQGroupEntry] = [
@@ -178,23 +251,19 @@ struct PMDWikiDatabase {
         WikiRankEntry(id: 12, rank: "Master ★★★ Rank", points: "70,000 pts", storageSlots: "960 items"),
         WikiRankEntry(id: 13, rank: "Guildmaster Rank", points: "100,000 pts", storageSlots: "1,000 items")
     ]
-
-    static var snapshot: PMDWikiSnapshot {
-        PMDWikiSnapshot(starters: starters, dungeons: dungeons, bosses: bosses, items: items, iqGroups: iqGroups, ranks: ranks)
-    }
 }
 
 struct PMDWikiView: View {
     @ObservedObject private var themeMgr = PMDThemeManager.shared
     @ObservedObject private var syncMgr = OfflineWikiSyncManager.shared
 
-    @State private var selectedCategory: WikiCategory = .starters
+    @State private var selectedCategory: WikiCategory = .pokedex
     @State private var searchText: String = ""
+    @State private var selectedPokemonDetail: BundledPokemonEntry?
 
     var body: some View {
         let t = themeMgr.current
         VStack(spacing: 10) {
-            // Category Pill Selector
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 8) {
                     ForEach(WikiCategory.allCases) { cat in
@@ -210,10 +279,7 @@ struct PMDWikiView: View {
                                 .background(selectedCategory == cat ? t.accent : t.cardBackground)
                                 .foregroundColor(selectedCategory == cat ? (t.isLight ? .white : .black) : t.primaryText)
                                 .cornerRadius(20)
-                                .overlay(
-                                    RoundedRectangle(cornerRadius: 20)
-                                        .stroke(t.cardBorder, lineWidth: 1)
-                                )
+                                .overlay(RoundedRectangle(cornerRadius: 20).stroke(t.cardBorder, lineWidth: 1))
                         }
                         .buttonStyle(.plain)
                     }
@@ -222,7 +288,6 @@ struct PMDWikiView: View {
             }
             .padding(.top, 8)
 
-            // Search Bar
             HStack(spacing: 8) {
                 Image(systemName: "magnifyingglass")
                     .foregroundColor(t.secondaryText)
@@ -241,16 +306,15 @@ struct PMDWikiView: View {
             .overlay(RoundedRectangle(cornerRadius: 12).stroke(t.cardBorder, lineWidth: 1))
             .padding(.horizontal)
 
-            // Offline Cache Status Strip
             HStack {
-                Label("Offline Archive Cached", systemImage: "checkmark.seal.fill")
+                Label("Offline Archive (\(PMDWikiDatabase.pokedex.count) Pokémon)", systemImage: "checkmark.seal.fill")
                     .font(.caption2.bold())
                     .foregroundColor(t.gold)
                 Spacer()
                 Button {
                     Task { await syncMgr.startInitialSyncIfNeeded(force: true) }
                 } label: {
-                    Label("Re-sync Portraits", systemImage: "arrow.clockwise")
+                    Label("Re-sync Images", systemImage: "arrow.clockwise")
                         .font(.caption2.bold())
                         .foregroundColor(t.accent)
                 }
@@ -258,8 +322,43 @@ struct PMDWikiView: View {
             .padding(.horizontal, 18)
 
             ScrollView {
-                VStack(spacing: 12) {
+                LazyVStack(spacing: 12) {
                     switch selectedCategory {
+                    case .pokedex:
+                        ForEach(filteredPokedex) { p in
+                            Button {
+                                selectedPokemonDetail = p
+                            } label: {
+                                HStack(spacing: 12) {
+                                    CachedPokemonPortrait(dexID: p.id, fallbackSymbol: "sparkles", size: 54)
+                                    VStack(alignment: .leading, spacing: 4) {
+                                        HStack {
+                                            Text(String(format: "#%03d %@", p.id, p.name))
+                                                .font(.headline)
+                                                .foregroundColor(t.primaryText)
+                                            Spacer()
+                                            Text("IQ \(p.iqGroup)")
+                                                .font(.caption2.bold())
+                                                .padding(.horizontal, 7)
+                                                .padding(.vertical, 3)
+                                                .background(t.gold.opacity(0.22))
+                                                .foregroundColor(t.gold)
+                                                .cornerRadius(6)
+                                        }
+                                        Text(p.types.joined(separator: " / "))
+                                            .font(.caption.bold())
+                                            .foregroundColor(t.accent)
+                                        Text(p.recruitNote)
+                                            .font(.caption2)
+                                            .foregroundColor(t.secondaryText)
+                                            .lineLimit(1)
+                                    }
+                                }
+                                .pmdCard()
+                            }
+                            .buttonStyle(.plain)
+                        }
+
                     case .starters:
                         ForEach(filteredStarters) { s in
                             HStack(alignment: .top, spacing: 12) {
@@ -281,12 +380,40 @@ struct PMDWikiView: View {
                                     Text("\(s.type) • \(s.role)")
                                         .font(.caption.bold())
                                         .foregroundColor(t.accent)
+                                    Text("Quiz Nature: \(s.nature)")
+                                        .font(.caption2.bold())
+                                        .foregroundColor(t.gold)
                                     Text("Key Moves: \(s.signatureMove)")
                                         .font(.caption2.bold())
                                         .foregroundColor(t.secondaryText)
                                     Text(s.notes)
                                         .font(.caption)
-                                        .foregroundColor(t.primaryText.opacity(0.9))
+                                }
+                            }
+                            .pmdCard()
+                        }
+
+                    case .items:
+                        ForEach(filteredItems) { item in
+                            HStack(alignment: .top, spacing: 12) {
+                                CachedItemSpriteView(spriteKey: item.spriteKey, tintColor: t.gold, size: 48)
+                                VStack(alignment: .leading, spacing: 4) {
+                                    HStack {
+                                        Text(item.name)
+                                            .font(.headline)
+                                        Spacer()
+                                        Text(item.buyPrice)
+                                            .font(.caption2.bold())
+                                            .foregroundColor(t.gold)
+                                    }
+                                    Text(item.category)
+                                        .font(.caption2.bold())
+                                        .foregroundColor(t.accent)
+                                    Text(item.effect)
+                                        .font(.caption)
+                                    Text("Location: \(item.howToGet)")
+                                        .font(.caption2.bold())
+                                        .foregroundColor(t.secondaryText)
                                 }
                             }
                             .pmdCard()
@@ -338,30 +465,6 @@ struct PMDWikiView: View {
                             .pmdCard()
                         }
 
-                    case .items:
-                        ForEach(filteredItems) { item in
-                            VStack(alignment: .leading, spacing: 5) {
-                                HStack {
-                                    Text(item.name)
-                                        .font(.headline)
-                                    Spacer()
-                                    Text(item.category)
-                                        .font(.caption2.bold())
-                                        .padding(.horizontal, 7)
-                                        .padding(.vertical, 3)
-                                        .background(t.accent.opacity(0.2))
-                                        .foregroundColor(t.accent)
-                                        .cornerRadius(6)
-                                }
-                                Text(item.effect)
-                                    .font(.caption)
-                                Text("Location: \(item.howToGet)")
-                                    .font(.caption2.bold())
-                                    .foregroundColor(t.gold)
-                            }
-                            .pmdCard()
-                        }
-
                     case .iqSkills:
                         VStack(alignment: .leading, spacing: 8) {
                             Text("IQ Groups (A–H)")
@@ -404,11 +507,29 @@ struct PMDWikiView: View {
             }
         }
         .background(t.background.ignoresSafeArea())
+        .sheet(item: $selectedPokemonDetail) { p in
+            PokemonDetailSheet(pokemon: p)
+        }
+    }
+
+    private var filteredPokedex: [BundledPokemonEntry] {
+        searchText.isEmpty ? PMDWikiDatabase.pokedex : PMDWikiDatabase.pokedex.filter {
+            $0.name.localizedCaseInsensitiveContains(searchText) ||
+            String($0.id) == searchText ||
+            $0.types.joined(separator: " ").localizedCaseInsensitiveContains(searchText) ||
+            $0.iqGroup.localizedCaseInsensitiveContains(searchText)
+        }
     }
 
     private var filteredStarters: [WikiStarterEntry] {
         searchText.isEmpty ? PMDWikiDatabase.starters : PMDWikiDatabase.starters.filter {
-            $0.name.localizedCaseInsensitiveContains(searchText) || $0.type.localizedCaseInsensitiveContains(searchText) || $0.notes.localizedCaseInsensitiveContains(searchText)
+            $0.name.localizedCaseInsensitiveContains(searchText) || $0.type.localizedCaseInsensitiveContains(searchText) || $0.nature.localizedCaseInsensitiveContains(searchText)
+        }
+    }
+
+    private var filteredItems: [WikiItemEntry] {
+        searchText.isEmpty ? PMDWikiDatabase.items : PMDWikiDatabase.items.filter {
+            $0.name.localizedCaseInsensitiveContains(searchText) || $0.effect.localizedCaseInsensitiveContains(searchText) || $0.category.localizedCaseInsensitiveContains(searchText)
         }
     }
 
@@ -424,15 +545,85 @@ struct PMDWikiView: View {
         }
     }
 
-    private var filteredItems: [WikiItemEntry] {
-        searchText.isEmpty ? PMDWikiDatabase.items : PMDWikiDatabase.items.filter {
-            $0.name.localizedCaseInsensitiveContains(searchText) || $0.effect.localizedCaseInsensitiveContains(searchText)
+    private var filteredIQ: [WikiIQGroupEntry] {
+        searchText.isEmpty ? PMDWikiDatabase.iqGroups : PMDWikiDatabase.iqGroups.filter {
+            $0.group.localizedCaseInsensitiveContains(searchText) || $0.notableMembers.localizedCaseInsensitiveContains(searchText)
+        }
+    }
+}
+
+struct PokemonDetailSheet: View {
+    let pokemon: BundledPokemonEntry
+    @Environment(\.dismiss) private var dismiss
+    @ObservedObject private var themeMgr = PMDThemeManager.shared
+
+    var body: some View {
+        let t = themeMgr.current
+        NavigationStack {
+            ScrollView {
+                VStack(spacing: 16) {
+                    HStack(spacing: 16) {
+                        CachedPokemonPortrait(dexID: pokemon.id, fallbackSymbol: "sparkles", size: 84)
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text(String(format: "#%03d %@", pokemon.id, pokemon.name))
+                                .font(.title2.bold())
+                            Text(pokemon.types.joined(separator: " / "))
+                                .font(.subheadline.bold())
+                                .foregroundColor(t.accent)
+                            Text("IQ Group \(pokemon.iqGroup) • Base Recruit: \(String(format: "%.1f%%", pokemon.baseRecruitRate))")
+                                .font(.caption.bold())
+                                .foregroundColor(t.gold)
+                        }
+                        Spacer()
+                    }
+                    .pmdCard()
+
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("Recruitment Requirements")
+                            .font(.headline)
+                            .foregroundColor(t.gold)
+                        Text(pokemon.recruitNote)
+                            .font(.subheadline)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .pmdCard()
+
+                    VStack(alignment: .leading, spacing: 10) {
+                        Text("Base Stats Overview")
+                            .font(.headline)
+                            .foregroundColor(t.accent)
+                        statBar(label: "HP", value: pokemon.hp, tint: .green)
+                        statBar(label: "Attack", value: pokemon.atk, tint: .orange)
+                        statBar(label: "Defense", value: pokemon.def, tint: .blue)
+                        statBar(label: "Sp. Atk", value: pokemon.spAtk, tint: .purple)
+                        statBar(label: "Sp. Def", value: pokemon.spDef, tint: .teal)
+                        statBar(label: "Speed", value: pokemon.spd, tint: .yellow)
+                    }
+                    .pmdCard()
+                }
+                .padding()
+            }
+            .background(t.background.ignoresSafeArea())
+            .navigationTitle(pokemon.name)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("Done") { dismiss() }
+                }
+            }
         }
     }
 
-    private var filteredIQ: [WikiIQGroupEntry] {
-        searchText.isEmpty ? PMDWikiDatabase.iqGroups : PMDWikiDatabase.iqGroups.filter {
-            $0.group.localizedCaseInsensitiveContains(searchText) || $0.notableMembers.localizedCaseInsensitiveContains(searchText) || $0.standoutSkills.localizedCaseInsensitiveContains(searchText)
+    private func statBar(label: String, value: Int, tint: Color) -> some View {
+        HStack {
+            Text(label)
+                .font(.caption.bold())
+                .frame(width: 64, alignment: .leading)
+            ProgressView(value: Double(min(value, 180)), total: 180.0)
+                .tint(tint)
+            Text("\(value)")
+                .font(.caption.monospacedDigit().bold())
+                .frame(width: 34, alignment: .trailing)
         }
     }
 }
