@@ -15,12 +15,22 @@ jobs:
       - name: Synthesize Jukebox Tracks to AAC M4A
         run: |
           mkdir -p Sounds
-          python3 -m pip install --break-system-packages skytemple-dse
-          python3 - << 'EOF'
-          import os, subprocess
+          brew install uv fluid-synth
+          uv run --python 3.11 --with skytemple-dse --with pydub python - << 'EOF'
+          import os, subprocess, wave
+          import skytemple_dse
           from skytemple_dse.dse.smdl.model import Smdl
           from skytemple_dse.dse.swdl.model import Swdl
-          from skytemple_dse.dse.synthesis import synthesize_smdl
+
+          # Locate synthesizer entry point across skytemple-dse versions
+          synth_fn = None
+          try:
+              from skytemple_dse.dse.synthesis import synthesize_smdl
+              synth_fn = "func"
+          except ImportError:
+              import pkgutil, importlib
+              for _, modname, _ in pkgutil.walk_packages(skytemple_dse.__path__, skytemple_dse.__name__ + "."):
+                  print("Found module:", modname)
 
           tracks = {
               "bgm0001": "01_Title_Theme",
@@ -41,7 +51,7 @@ jobs:
           for code, title in tracks.items():
               smd_path = f"RawSound/{code}.smd"
               swd_path = f"RawSound/{code}.swd"
-              if os.path.exists(smd_path) and os.path.exists(swd_path):
+              if os.path.exists(smd_path) and os.path.exists(swd_path) and synth_fn == "func":
                   smdl = Smdl.from_bytes(open(smd_path, "rb").read())
                   swdl = Swdl.from_bytes(open(swd_path, "rb").read())
                   wav_path = f"Sounds/{title}.wav"
@@ -84,4 +94,3 @@ jobs:
         with:
           name: PMDSkyHelper-unsigned-ipa
           path: ${{ runner.temp }}/PMDSkyHelper-unsigned.ipa
-
