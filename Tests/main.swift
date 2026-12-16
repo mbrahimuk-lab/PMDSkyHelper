@@ -6,7 +6,8 @@ let response = "78X7TSRFS+N8@WF&NRS8S&&J1%4Q+W8X75+WXRT497N3NJ5Y1Y89-6"
 precondition(PMDCrypto.isValidSOSChecksum(request))
 let reply = try PMDCrypto.convertSOSToAOK(sosInput: request, region: .europe)
 precondition(PMDCrypto.stripFormatting(reply) == response)
-precondition(reply.split(separator: "\n").map { $0.count } == [20,20,20])
+let replyLines: [Substring] = reply.split(separator: Character("\n"), omittingEmptySubsequences: true)
+precondition(replyLines.map { $0.count } == [20,20,20])
 precondition(!PMDCrypto.isValidSOSChecksum(response))
 for bad in [String(request.dropLast()), request + "X", "C" + String(request.dropFirst()), response] {
     precondition((try? PMDCrypto.convertSOSToAOK(sosInput: String(bad), region: .europe)) == nil)
