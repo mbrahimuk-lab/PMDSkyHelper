@@ -189,9 +189,7 @@ struct PMDSkyWidgetEntryView: View {
                     .padding(4)
             )
         }
-        .containerBackground(for: .widget) {
-            Color(red: 0.035, green: 0.07, blue: 0.16)
-        }
+        .modifier(WidgetContainerBackgroundModifier())
     }
 }
 
@@ -206,5 +204,17 @@ struct PMDSkyWidget: Widget {
         .configurationDisplayName("PMD Sky Lore & IQ Guide")
         .description("Rotating Explorers of Sky IQ mechanics, hidden mission secrets, and combat lore.")
         .supportedFamilies([.systemSmall, .systemMedium, .systemLarge])
+    }
+}
+
+struct WidgetContainerBackgroundModifier: ViewModifier {
+    func body(content: Content) -> some View {
+        if #available(iOS 17.0, *) {
+            content.containerBackground(for: .widget) {
+                Color(red: 0.035, green: 0.07, blue: 0.16)
+            }
+        } else {
+            content.background(Color(red: 0.035, green: 0.07, blue: 0.16))
+        }
     }
 }
