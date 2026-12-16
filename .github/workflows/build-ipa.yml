@@ -74,15 +74,47 @@ jobs:
           try pngData.write(to: URL(fileURLWithPath: "Assets.xcassets/AppIcon.appiconset/AppIcon-1024.png"))
           '
 
-      - name: Compress Bundled WAV Tracks to AAC M4A
+                  - name: Synthesize Jukebox Tracks to AAC M4A
         run: |
-          if [ -d "Sounds" ]; then
-            for f in Sounds/*.wav; do
-              [ -e "$f" ] || continue
-              afconvert -f m4af -d aac -b 128000 "$f" "${f%.wav}.m4a"
-              rm "$f"
-            done
-          fi
+          mkdir -p Sounds
+          python3 -m pip install --quiet skytemple-dse
+          python3 - << 'EOF'
+          import os, subprocess
+          from skytemple_dse.dse.smdl.model import Smdl
+          from skytemple_dse.dse.swdl.model import Swdl
+          from skytemple_dse.dse.synthesis import synthesize_smdl
+
+          tracks = {
+              "bgm0001": "01_Title_Theme",
+              "bgm0003": "02_Treasure_Town",
+              "bgm0004": "03_Wigglytuffs_Guild",
+              "bgm0008": "04_Beach_Cave",
+              "bgm0021": "05_Amp_Plains",
+              "bgm0044": "06_Temporal_Tower",
+              "bgm0045": "07_Dialgas_Fight_to_the_Finish",
+              "bgm0054": "08_Through_the_Sea_of_Time",
+              "bgm0060": "09_Dont_Ever_Forget",
+              "bgm0075": "10_Sky_Jukebox",
+              "bgm0113": "11_Spindas_Cafe",
+              "bgm0126": "12_Shaymin_Village",
+          }
+
+          main_bank = Swdl.from_bytes(open("RawSound/bgm.swd", "rb").read())
+          for code, title in tracks.items():
+              smd_path = f"RawSound/{code}.smd"
+              swd_path = f"RawSound/{code}.swd"
+              if os.path.exists(smd_path) and os.path.exists(swd_path):
+                  smdl = Smdl.from_bytes(open(smd_path, "rb").read())
+                  swdl = Swdl.from_bytes(open(swd_path, "rb").read())
+                  wav_path = f"Sounds/{title}.wav"
+                  m4a_path = f"Sounds/{title}.m4a"
+                  audio = synthesize_smdl(smdl, swdl, main_bank, loops=1)
+                  audio.export(wav_path, format="wav")
+                  subprocess.run(["afconvert", "-f", "m4af", "-d", "aac", "-b", "128000", wav_path, m4a_path], check=True)
+                  os.remove(wav_path)
+                  print(f"Synthesized {m4a_path}")
+          EOF
+          rm -rf RawSound
 
       - name: Install XcodeGen
         run: brew install xcodegen
@@ -117,5 +149,7 @@ jobs:
         with:
           name: PMDSkyHelper-unsigned-ipa
           path: ${{ runner.temp }}/PMDSkyHelper-unsigned.ipa
+
+
 
 
