@@ -18,15 +18,28 @@ jobs:
           brew install fluid-synth
           CXXFLAGS="-Wno-c++11-narrowing" python3 -m pip install --break-system-packages "git+https://github.com/SkyTemple/skytemple-dse.git"
           python3 - << 'EOF'
-          import os, subprocess
+          import os, subprocess, inspect, pkgutil, importlib
+          import skytemple_dse
           from skytemple_dse.dse.smdl.model import Smdl
           from skytemple_dse.dse.swdl.model import Swdl
 
-          # Find MIDI and SF2 exporters in skytemple_dse
-          import skytemple_dse.dse.smdl.writer as smdl_writer
-          import skytemple_dse.dse.swdl.writer as swdl_writer
-          print("smdl_writer attrs:", dir(smdl_writer))
-          print("swdl_writer attrs:", dir(swdl_writer))
+          # Inspect available conversion helpers in skytemple_dse
+          midi_fn = None
+          sf2_fn = None
+          for _, modname, _ in pkgutil.walk_packages(skytemple_dse.__path__, skytemple_dse.__name__ + "."):
+              mod = importlib.import_module(modname)
+              for attr in dir(mod):
+                  obj = getattr(mod, attr)
+                  if callable(obj):
+                      low = attr.lower()
+                      if "midi" in low and ("to_" in low or "convert" in low or "export" in low or "smdl" in low):
+                          midi_fn = obj
+                      if "sf2" in low and ("to_" in low or "convert" in low or "export" in low or "swdl" in low):
+                          sf2_fn = obj
+
+          print("Smdl methods:", [m for m in dir(Smdl) if not m.startswith("_")])
+          print("Swdl methods:", [m for m in dir(Swdl) if not m.startswith("_")])
+          print("Found helpers:", midi_fn, sf2_fn)
 
           tracks = {
               "bgm0001": "01_Title_Theme",
@@ -43,28 +56,38 @@ jobs:
               "bgm0126": "12_Shaymin_Village",
           }
 
-          main_bank = Swdl.from_bytes(open("RawSound/bgm.swd", "rb").read())
+          main_bank = Swdl(open("RawSound/bgm.swd", "rb").read())
           for code, title in tracks.items():
               smd_path = f"RawSound/{code}.smd"
               swd_path = f"RawSound/{code}.swd"
               if os.path.exists(smd_path) and os.path.exists(swd_path):
-                  smdl = Smdl.from_bytes(open(smd_path, "rb").read())
-                  swdl = Swdl.from_bytes(open(swd_path, "rb").read())
+                  smdl = Smdl(open(smd_path, "rb").read())
+                  swdl = Swdl(open(swd_path, "rb").read())
                   mid_path = f"/tmp/{title}.mid"
                   sf2_path = f"/tmp/{title}.sf2"
                   wav_path = f"Sounds/{title}.wav"
                   m4a_path = f"Sounds/{title}.m4a"
 
-                  # Export MIDI and SF2 using skytemple_dse
+                  # Export MIDI
                   if hasattr(smdl, "to_midi"):
-                      smdl.to_midi().save(mid_path)
-                  elif hasattr(smdl_writer, "write_midi"):
-                      smdl_writer.write_midi(smdl, mid_path)
+                      res = smdl.to_midi()
+                      if hasattr(res, "save"): res.save(mid_path)
+                  elif midi_fn:
+                      res = midi_fn(smdl)
+                      if hasattr(res, "save"): res.save(mid_path)
 
+                  # Export SF2
                   if hasattr(swdl, "to_sf2"):
-                      swdl.to_sf2(main_bank).save(sf2_path)
-                  elif hasattr(swdl_writer, "write_sf2"):
-                      swdl_writer.write_sf2(swdl, main_bank, sf2_path)
+                      res = swdl.to_sf2(main_bank)
+                      if hasattr(res, "save"): res.save(sf2_path)
+                      elif isinstance(res, (bytes, bytearray)): open(sf2_path, "wb").write(res)
+                  elif sf2_fn:
+                      try:
+                          res = sf2_fn(swdl, main_bank)
+                      except TypeError:
+                          res = sf2_fn(swdl)
+                      if hasattr(res, "save"): res.save(sf2_path)
+                      elif isinstance(res, (bytes, bytearray)): open(sf2_path, "wb").write(res)
 
                   if os.path.exists(mid_path) and os.path.exists(sf2_path):
                       subprocess.run(["fluidsynth", "-ni", "-F", wav_path, "-r", "44100", sf2_path, mid_path], check=True)
@@ -104,4 +127,3 @@ jobs:
         with:
           name: PMDSkyHelper-unsigned-ipa
           path: ${{ runner.temp }}/PMDSkyHelper-unsigned.ipa
-
