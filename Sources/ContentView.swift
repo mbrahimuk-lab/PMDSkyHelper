@@ -4,12 +4,10 @@ struct ContentView: View {
     @Environment(\.colorScheme) private var scheme
     @ObservedObject private var themeMgr = PMDThemeManager.shared
     @ObservedObject private var syncMgr = OfflineWikiSyncManager.shared
-    @ObservedObject private var jukebox = PMDJukeboxManager.shared
 
     @AppStorage("selectedRegion") private var selectedRegionRaw: String = GameRegion.europe.rawValue
     @AppStorage("savedCodesJSON") private var savedCodesJSON: String = "[]"
     @State private var showVersionGuide: Bool = false
-    @State private var showJukebox: Bool = false
 
     private var selectedRegion: Binding<GameRegion> {
         Binding(
@@ -140,39 +138,7 @@ struct ContentView: View {
                     }
                     .tint(t.accent)
 
-                    // Persistent Floating Mini Jukebox Bar
-                    if !jukebox.tracks.isEmpty {
-                        HStack(spacing: 10) {
-                            Button { showJukebox = true } label: {
-                                HStack(spacing: 8) {
-                                    MusicBoxItemIcon(isPlaying: jukebox.isPlaying)
-                                    Text(jukebox.currentTrack?.title ?? "Sky Jukebox (\(jukebox.tracks.count) Tracks)")
-                                        .font(.caption.bold())
-                                        .foregroundColor(t.primaryText)
-                                        .lineLimit(1)
-                                }
-                            }
-                            .buttonStyle(.plain)
-
-                            Spacer()
-
-                            Button { jukebox.togglePlayPause() } label: {
-                                Image(systemName: jukebox.isPlaying ? "pause.circle.fill" : "play.circle.fill")
-                                    .font(.title3)
-                                    .foregroundColor(t.gold)
-                            }
-
-                            Button { jukebox.nextTrack() } label: {
-                                Image(systemName: "forward.end.fill")
-                                    .font(.subheadline)
-                                    .foregroundColor(t.accent)
-                            }
-                        }
-                        .padding(.horizontal, 14)
-                        .padding(.vertical, 7)
-                        .background(t.cardBackground)
-                        .overlay(Rectangle().frame(height: 1).foregroundColor(t.cardBorder), alignment: .top)
-                    }
+                    
                 }
                 .navigationTitle("PMD Sky Helper")
                 .navigationBarTitleDisplayMode(.inline)
@@ -192,13 +158,8 @@ struct ContentView: View {
                         }
                     }
 
-                    ToolbarItem(placement: .topBarTrailing) {
-                        Button { showJukebox = true } label: {
-                            MusicBoxItemIcon(isPlaying: jukebox.isPlaying)
-                        }
-                    }
+                    
                 }
-                .sheet(isPresented: $showJukebox) { SkyJukeboxSheet() }
             }
             .preferredColorScheme(t.isLight ? .light : .dark)
 
@@ -759,3 +720,4 @@ struct SavedHistoryView: View {
         onUpdate(list)
     }
 }
+
