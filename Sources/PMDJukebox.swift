@@ -42,7 +42,7 @@ final class PMDJukeboxManager: NSObject, ObservableObject, AVAudioPlayerDelegate
 
     func play(_ track: JukeboxTrack) {
         do {
-            try AVAudioSession.sharedInstance().setCategory(.ambient, mode: .default)
+            try AVAudioSession.sharedInstance().setCategory(.playback, mode: .default)
             try AVAudioSession.sharedInstance().setActive(true)
 
             player = try AVAudioPlayer(contentsOf: track.url)
@@ -209,3 +209,4 @@ struct SkyJukeboxSheet: View {
         }
     }
 }
+
