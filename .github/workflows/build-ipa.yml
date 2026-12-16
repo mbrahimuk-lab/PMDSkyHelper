@@ -17,13 +17,12 @@ jobs:
           mkdir -p Sounds
           brew install fluid-synth ninja
           git clone --recursive --depth 1 https://github.com/vgmtrans/vgmtrans.git /tmp/vgmtrans
-          # Remove Qt GUI subdirectory so CMake builds headless vgmtranscore + vgmtrans-shell
-          sed -i '' '/ui\/qt/d' /tmp/vgmtrans/CMakeLists.txt
+          # Neutralize Qt6 UI CMakeLists so headless vgmtrans-shell builds without Qt6
+          : > /tmp/vgmtrans/src/ui/qt/CMakeLists.txt
           cmake -S /tmp/vgmtrans -B /tmp/vgmtrans/build -G Ninja -DCMAKE_BUILD_TYPE=Release
           cmake --build /tmp/vgmtrans/build --target vgmtrans-shell -j$(sysctl -n hw.ncpu)
           VGMCLI=$(find /tmp/vgmtrans/build -name "vgmtrans-shell" -type f | head -n 1)
 
-          # Check available shell commands in vgmtrans-shell
           cat /tmp/vgmtrans/src/ui/shell/commands.cpp || true
 
           declare -a TRACKS=(
