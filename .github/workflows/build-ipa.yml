@@ -94,6 +94,11 @@ jobs:
           EOF
           rm -rf RawSound
 
+      - name: Generate High-Res Time Gear App Icon
+        run: |
+          python3 -m pip install --break-system-packages pillow
+          python3 Scripts/generate_icon.py
+
       - name: Install XcodeGen
         run: brew install xcodegen
 
@@ -124,3 +129,4 @@ jobs:
         with:
           name: PMDSkyHelper-unsigned-ipa
           path: ${{ runner.temp }}/PMDSkyHelper-unsigned.ipa
+

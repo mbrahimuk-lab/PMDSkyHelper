@@ -2,11 +2,14 @@
 
 struct ContentView: View {
     @Environment(\.colorScheme) private var scheme
+    @ObservedObject private var themeMgr = PMDThemeManager.shared
+    @ObservedObject private var syncMgr = OfflineWikiSyncManager.shared
+    @ObservedObject private var jukebox = PMDJukeboxManager.shared
+
     @AppStorage("selectedRegion") private var selectedRegionRaw: String = GameRegion.europe.rawValue
     @AppStorage("savedCodesJSON") private var savedCodesJSON: String = "[]"
     @State private var showVersionGuide: Bool = false
     @State private var showJukebox: Bool = false
-    @ObservedObject private var jukebox = PMDJukeboxManager.shared
 
     private var selectedRegion: Binding<GameRegion> {
         Binding(
@@ -49,94 +52,163 @@ struct ContentView: View {
     }
 
     var body: some View {
-        NavigationStack {
-            VStack(spacing: 0) {
-                // Top Guild / Temporal Tower Region Header
-                VStack(alignment: .leading, spacing: 8) {
-                    HStack {
-                        Label("Game Version", systemImage: "gear.circle.fill")
-                            .font(.subheadline.bold())
-                            .foregroundColor(PMDTheme.accent(scheme))
-                        Spacer()
-                        Picker("Game Version", selection: selectedRegion) {
-                            ForEach(GameRegion.allCases) { region in
-                                Text(region.displayName).tag(region)
+        let t = themeMgr.current
+        ZStack {
+            NavigationStack {
+                VStack(spacing: 0) {
+                    // Top Guild / Temporal Tower Region Header
+                    VStack(alignment: .leading, spacing: 6) {
+                        HStack {
+                            Label("Game Version", systemImage: "gear.circle.fill")
+                                .font(.caption.bold())
+                                .foregroundColor(t.accent)
+                            Spacer()
+                            Picker("Game Version", selection: selectedRegion) {
+                                ForEach(GameRegion.allCases) { region in
+                                    Text(region.displayName).tag(region)
+                                }
+                            }
+                            .pickerStyle(.menu)
+                            .tint(t.gold)
+                        }
+
+                        Button {
+                            withAnimation(.easeInOut(duration: 0.2)) {
+                                showVersionGuide.toggle()
+                            }
+                        } label: {
+                            HStack(spacing: 6) {
+                                Image(systemName: "questionmark.circle.fill")
+                                Text("Check version on 3DS (TWiLight Menu++ & Luma3DS)")
+                                    .font(.caption2.bold())
+                                Spacer()
+                                Image(systemName: showVersionGuide ? "chevron.up" : "chevron.down")
+                                    .font(.caption2)
+                            }
+                            .foregroundColor(t.accent)
+                        }
+
+                        if showVersionGuide {
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text("1. Highlight *Explorers of Sky* in **TWiLight Menu++** and press **Y**.")
+                                Text("2. Check **Title ID**: **C2SP** = Europe, **C2SE** = USA/AU, **C2SJ** = Japan.")
+                            }
+                            .font(.caption2)
+                            .foregroundColor(t.primaryText)
+                            .padding(8)
+                            .background(t.background)
+                            .cornerRadius(8)
+                        }
+                    }
+                    .padding(.horizontal)
+                    .padding(.vertical, 8)
+                    .background(t.cardBackground)
+
+                    TabView {
+                        RescueConverterView(
+                            region: selectedRegion.wrappedValue,
+                            onSaveCode: { title, code in
+                                addSavedEntry(title: title, category: "A-OK Rescue", region: selectedRegion.wrappedValue, code: code)
+                            }
+                        )
+                        .tabItem {
+                            Label("SOS → A-OK", systemImage: "cross.case.fill")
+                        }
+
+                        WonderMailGeneratorView(
+                            region: selectedRegion.wrappedValue,
+                            onSaveCode: { title, code in
+                                addSavedEntry(title: title, category: "Wonder Mail S", region: selectedRegion.wrappedValue, code: code)
+                            }
+                        )
+                        .tabItem {
+                            Label("Wonder Mail S", systemImage: "envelope.badge.fill")
+                        }
+
+                        PMDWikiView()
+                            .tabItem {
+                                Label("Sky Wiki", systemImage: "book.closed.fill")
+                            }
+
+                        SavedHistoryView(
+                            entries: savedEntries,
+                            onUpdate: updateSavedEntries
+                        )
+                        .tabItem {
+                            Label("Saved (\(savedEntries.count))", systemImage: "bookmark.fill")
+                        }
+                    }
+                    .tint(t.accent)
+
+                    // Persistent Floating Mini Jukebox Bar
+                    if !jukebox.tracks.isEmpty {
+                        HStack(spacing: 10) {
+                            Button { showJukebox = true } label: {
+                                HStack(spacing: 8) {
+                                    MusicBoxItemIcon(isPlaying: jukebox.isPlaying)
+                                    Text(jukebox.currentTrack?.title ?? "Sky Jukebox (\(jukebox.tracks.count) Tracks)")
+                                        .font(.caption.bold())
+                                        .foregroundColor(t.primaryText)
+                                        .lineLimit(1)
+                                }
+                            }
+                            .buttonStyle(.plain)
+
+                            Spacer()
+
+                            Button { jukebox.togglePlayPause() } label: {
+                                Image(systemName: jukebox.isPlaying ? "pause.circle.fill" : "play.circle.fill")
+                                    .font(.title3)
+                                    .foregroundColor(t.gold)
+                            }
+
+                            Button { jukebox.nextTrack() } label: {
+                                Image(systemName: "forward.end.fill")
+                                    .font(.subheadline)
+                                    .foregroundColor(t.accent)
                             }
                         }
-                        .pickerStyle(.menu)
-                        .tint(PMDTheme.gold(scheme))
-                    }
-
-                    Button {
-                        withAnimation(.easeInOut(duration: 0.2)) {
-                            showVersionGuide.toggle()
-                        }
-                    } label: {
-                        HStack(spacing: 6) {
-                            Image(systemName: "questionmark.circle.fill")
-                            Text("Check version on 3DS (TWiLight Menu++ & Luma3DS)")
-                                .font(.caption.bold())
-                            Spacer()
-                            Image(systemName: showVersionGuide ? "chevron.up" : "chevron.down")
-                                .font(.caption2)
-                        }
-                        .foregroundColor(PMDTheme.accent(scheme))
-                    }
-
-                    if showVersionGuide {
-                        VStack(alignment: .leading, spacing: 5) {
-                            Text("1. Highlight *Explorers of Sky* in **TWiLight Menu++** and press **Y**.")
-                            Text("2. Check **Title ID**: **C2SP** = Europe, **C2SE** = USA/AU, **C2SJ** = Japan.")
-                        }
-                        .font(.caption)
-                        .padding(8)
-                        .background(PMDTheme.background(scheme))
-                        .cornerRadius(8)
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 7)
+                        .background(t.cardBackground)
+                        .overlay(Rectangle().frame(height: 1).foregroundColor(t.cardBorder), alignment: .top)
                     }
                 }
-                .padding(.horizontal)
-                .padding(.vertical, 10)
-                .background(PMDTheme.cardBackground(scheme))
-
-                TabView {
-                    RescueConverterView(
-                        region: selectedRegion.wrappedValue,
-                        onSaveCode: { title, code in
-                            addSavedEntry(title: title, category: "A-OK Rescue", region: selectedRegion.wrappedValue, code: code)
+                .navigationTitle("PMD Sky Helper")
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .topBarLeading) {
+                        Menu {
+                            ForEach(PMDAppTheme.allCases) { themeOption in
+                                Button {
+                                    themeMgr.current = themeOption
+                                } label: {
+                                    Label(themeOption.rawValue, systemImage: themeMgr.current == themeOption ? "checkmark" : themeOption.icon)
+                                }
+                            }
+                        } label: {
+                            Image(systemName: "paintpalette.fill")
+                                .foregroundColor(t.gold)
                         }
-                    )
-                    .tabItem {
-                        Label("SOS → A-OK", systemImage: "cross.case.fill")
                     }
 
-                    WonderMailGeneratorView(
-                        region: selectedRegion.wrappedValue,
-                        onSaveCode: { title, code in
-                            addSavedEntry(title: title, category: "Wonder Mail S", region: selectedRegion.wrappedValue, code: code)
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Button { showJukebox = true } label: {
+                            MusicBoxItemIcon(isPlaying: jukebox.isPlaying)
                         }
-                    )
-                    .tabItem {
-                        Label("Wonder Mail S", systemImage: "envelope.badge.fill")
-                    }
-
-                    SavedHistoryView(
-                        entries: savedEntries,
-                        onUpdate: updateSavedEntries
-                    )
-                    .tabItem {
-                        Label("Saved (\(savedEntries.count))", systemImage: "bookmark.fill")
                     }
                 }
-                .tint(PMDTheme.accent(scheme))
+                .sheet(isPresented: $showJukebox) { SkyJukeboxSheet() }
             }
-            .navigationTitle("PMD Sky Helper")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button { showJukebox = true } label: { MusicBoxItemIcon(isPlaying: jukebox.isPlaying) }
-                }
+            .preferredColorScheme(t.isLight ? .light : .dark)
+
+            if syncMgr.isSyncing {
+                FirstLaunchSyncOverlay()
+                    .transition(.opacity)
             }
-            .sheet(isPresented: $showJukebox) { SkyJukeboxSheet() }
+        }
+        .task {
+            await syncMgr.startInitialSyncIfNeeded(force: false)
         }
     }
 }
@@ -149,7 +221,7 @@ struct RescueConverterView: View {
 
     @State private var sosRawChars: String = ""
     @State private var showCustomKeypad: Bool = true
-    @State private var selectedHelperItem: NamedID = PMDGameData.items[0] // Reviver Seed
+    @State private var selectedHelperItem: NamedID = PMDGameData.items[0]
     @State private var aokOutput: String = ""
     @State private var errorMessage: String?
     @State private var showScanner: Bool = false
@@ -165,7 +237,6 @@ struct RescueConverterView: View {
     var body: some View {
         ScrollView {
             VStack(spacing: 14) {
-                // 1. SOS Input Card
                 VStack(alignment: .leading, spacing: 10) {
                     HStack {
                         Text("1. SOS Mail (\(sosRawChars.count)/54)")
@@ -193,7 +264,7 @@ struct RescueConverterView: View {
 
                     Text(formattedInputPreview)
                         .font(.system(.body, design: .monospaced).bold())
-                        .foregroundColor(sosRawChars.isEmpty ? .secondary : .primary)
+                        .foregroundColor(sosRawChars.isEmpty ? .secondary : PMDTheme.current.primaryText)
                         .frame(maxWidth: .infinity, minHeight: 74, alignment: .topLeading)
                         .padding(10)
                         .background(PMDTheme.background(scheme))
@@ -223,7 +294,6 @@ struct RescueConverterView: View {
                 }
                 .pmdCard()
 
-                // 2. Helper Item & Generate Card
                 VStack(alignment: .leading, spacing: 10) {
                     Text("2. Revival Options (\(region.rawValue))")
                         .font(.headline)
@@ -234,7 +304,7 @@ struct RescueConverterView: View {
                     } label: {
                         HStack {
                             Text("Attach Helper Item")
-                                .foregroundColor(.primary)
+                                .foregroundColor(PMDTheme.current.primaryText)
                             Spacer()
                             Text(selectedHelperItem.name)
                                 .bold()
@@ -271,7 +341,6 @@ struct RescueConverterView: View {
                         .pmdCard()
                 }
 
-                // 3. Output Card with 3DS Entry Helper & Save
                 if !aokOutput.isEmpty {
                     VStack(alignment: .leading, spacing: 10) {
                         Text("3. A-OK Mail Password")
@@ -345,14 +414,14 @@ struct RescueConverterView: View {
     }
 }
 
-// MARK: - Tab 2: Wonder Mail S Generator with One-Tap Presets
+// MARK: - Tab 2: Wonder Mail S Generator
 struct WonderMailGeneratorView: View {
     @Environment(\.colorScheme) private var scheme
     let region: GameRegion
     let onSaveCode: (String, String) -> Void
 
     @State private var missionType: MissionType = .rescueClient
-    @State private var dungeon: DungeonInfo = PMDGameData.dungeons[0] // Beach Cave
+    @State private var dungeon: DungeonInfo = PMDGameData.dungeons[0]
     @State private var floor: Int = 2
     @State private var client: NamedID = PMDGameData.pokemon.first(where: { $0.id == 25 }) ?? PMDGameData.pokemon[0]
     @State private var target: NamedID = PMDGameData.pokemon[0]
@@ -367,7 +436,6 @@ struct WonderMailGeneratorView: View {
     var body: some View {
         ScrollView {
             VStack(spacing: 14) {
-                // One-Tap Quick Farming Presets Bar
                 VStack(alignment: .leading, spacing: 8) {
                     Text("Quick Farming Presets (1-Tap)")
                         .font(.headline)
@@ -385,7 +453,7 @@ struct WonderMailGeneratorView: View {
                                             .foregroundColor(PMDTheme.accent(scheme))
                                         Text(preset.subtitle)
                                             .font(.caption2)
-                                            .foregroundColor(.secondary)
+                                            .foregroundColor(PMDTheme.current.secondaryText)
                                     }
                                     .padding(10)
                                     .background(PMDTheme.background(scheme))
@@ -402,7 +470,6 @@ struct WonderMailGeneratorView: View {
                 }
                 .pmdCard()
 
-                // Custom Mission Settings Card
                 VStack(alignment: .leading, spacing: 10) {
                     Text("Mission Parameters (\(region.rawValue))")
                         .font(.headline)
@@ -421,9 +488,7 @@ struct WonderMailGeneratorView: View {
                         pickerRow(label: "Dungeon", value: "\(dungeon.name) (Max B\(dungeon.maxFloor)F)")
                     }
                     .onChange(of: dungeon) { newDungeon in
-                        if floor > newDungeon.maxFloor {
-                            floor = newDungeon.maxFloor
-                        }
+                        if floor > newDungeon.maxFloor { floor = newDungeon.maxFloor }
                     }
 
                     Stepper("Target Floor: B\(floor)F", value: $floor, in: 1...max(dungeon.maxFloor, 1))
@@ -469,7 +534,6 @@ struct WonderMailGeneratorView: View {
                 }
                 .pmdCard()
 
-                // Generated Output Card
                 if !generatedCode.isEmpty {
                     VStack(alignment: .leading, spacing: 10) {
                         Text("34-Character Wonder Mail S")
@@ -529,7 +593,7 @@ struct WonderMailGeneratorView: View {
     private func pickerRow(label: String, value: String) -> some View {
         HStack {
             Text(label)
-                .foregroundColor(.primary)
+                .foregroundColor(PMDTheme.current.primaryText)
             Spacer()
             Text(value)
                 .bold()
@@ -546,14 +610,10 @@ struct WonderMailGeneratorView: View {
     private func applyPreset(_ preset: MissionPreset) {
         UIImpactFeedbackGenerator(style: .medium).impactOccurred()
         missionType = preset.missionType
-        if let d = PMDGameData.dungeons.first(where: { $0.id == preset.dungeonID }) {
-            dungeon = d
-        }
+        if let d = PMDGameData.dungeons.first(where: { $0.id == preset.dungeonID }) { dungeon = d }
         floor = preset.floor
         rewardType = preset.rewardType
-        if let item = PMDGameData.items.first(where: { $0.id == preset.rewardItemID }) {
-            rewardItem = item
-        }
+        if let item = PMDGameData.items.first(where: { $0.id == preset.rewardItemID }) { rewardItem = item }
         generateCode()
     }
 
@@ -573,7 +633,7 @@ struct WonderMailGeneratorView: View {
     }
 }
 
-// MARK: - Tab 3: Saved Code History & Favorites
+// MARK: - Tab 4: Saved Code History & Favorites
 struct SavedHistoryView: View {
     @Environment(\.colorScheme) private var scheme
     let entries: [SavedCodeEntry]
@@ -699,4 +759,3 @@ struct SavedHistoryView: View {
         onUpdate(list)
     }
 }
-
