@@ -16,13 +16,14 @@ jobs:
         run: |
           mkdir -p Sounds
           brew install fluid-synth ninja
-          git clone --depth 1 https://github.com/vgmtrans/vgmtrans.git /tmp/vgmtrans
+          git clone --recursive --depth 1 https://github.com/vgmtrans/vgmtrans.git /tmp/vgmtrans
           cmake -S /tmp/vgmtrans -B /tmp/vgmtrans/build -G Ninja \
             -DCMAKE_BUILD_TYPE=Release \
-            -DBUILD_CLI=ON \
-            -DBUILD_UI=OFF
-          cmake --build /tmp/vgmtrans/build --target vgmtrans-cli -j$(sysctl -n hw.ncpu)
-          VGMCLI=$(find /tmp/vgmtrans/build -name "vgmtrans-cli" -type f | head -n 1)
+            -DBUILD_QT_UI=OFF \
+            -DBUILD_SHELL=ON
+          cmake --build /tmp/vgmtrans/build --target vgmtrans-shell -j$(sysctl -n hw.ncpu)
+          VGMCLI=$(find /tmp/vgmtrans/build -name "vgmtrans-shell" -type f | head -n 1)
+          "$VGMCLI" --help || true
 
           declare -a TRACKS=(
             "bgm0001:01_Title_Theme"
