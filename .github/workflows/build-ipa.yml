@@ -17,13 +17,10 @@ jobs:
           mkdir -p Sounds
           brew install fluid-synth ninja
           git clone --recursive --depth 1 https://github.com/vgmtrans/vgmtrans.git /tmp/vgmtrans
-          # Neutralize Qt6 UI CMakeLists so headless vgmtrans-shell builds without Qt6
           : > /tmp/vgmtrans/src/ui/qt/CMakeLists.txt
           cmake -S /tmp/vgmtrans -B /tmp/vgmtrans/build -G Ninja -DCMAKE_BUILD_TYPE=Release
           cmake --build /tmp/vgmtrans/build --target vgmtrans-shell -j$(sysctl -n hw.ncpu)
           VGMCLI=$(find /tmp/vgmtrans/build -name "vgmtrans-shell" -type f | head -n 1)
-
-          cat /tmp/vgmtrans/src/ui/shell/commands.cpp || true
 
           declare -a TRACKS=(
             "bgm0001:01_Title_Theme"
@@ -46,10 +43,8 @@ jobs:
             if [ -f "RawSound/${code}.smd" ] && [ -f "RawSound/${code}.swd" ]; then
               TMP_OUT="/tmp/vgm_${code}"
               mkdir -p "$TMP_OUT"
-              cd "$TMP_OUT"
-              printf "load %s/RawSound/bgm.swd\nload %s/RawSound/%s.swd\nload %s/RawSound/%s.smd\nexportall\nquit\n" \
-                "$GITHUB_WORKSPACE" "$GITHUB_WORKSPACE" "$code" "$GITHUB_WORKSPACE" "$code" | "$VGMCLI" || true
-              cd "$GITHUB_WORKSPACE"
+              printf "load %s/RawSound/bgm.swd\nload %s/RawSound/%s.swd\nload %s/RawSound/%s.smd\ncollection list\ncollection export 0 %s\nquit\n" \
+                "$GITHUB_WORKSPACE" "$GITHUB_WORKSPACE" "$code" "$GITHUB_WORKSPACE" "$code" "$TMP_OUT" | "$VGMCLI" || true
 
               SF2_FILE=$(find "$TMP_OUT" -name "*.sf2" | head -n 1)
               MID_FILE=$(find "$TMP_OUT" -name "*.mid" | head -n 1)
