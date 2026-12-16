@@ -45,6 +45,7 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/Payload"
           cp -r "$RUNNER_TEMP/DerivedData/Build/Products/Release-iphoneos/PMDSkyHelper.app" "$RUNNER_TEMP/Payload/"
+          rm -rf "$RUNNER_TEMP/Payload/PMDSkyHelper.app/PlugIns"
           cd "$RUNNER_TEMP"
           zip -qry PMDSkyHelper-unsigned.ipa Payload
 
