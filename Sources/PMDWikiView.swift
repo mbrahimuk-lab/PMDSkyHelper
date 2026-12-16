@@ -30,7 +30,6 @@ enum PokedexFilter: String, CaseIterable, Identifiable {
     var id: String { rawValue }
 }
 
-// Unified Hyperlinked Wiki Article Model
 enum WikiArticleTarget: Hashable, Identifiable {
     case pokemon(BundledPokemonEntry)
     case item(WikiItemEntry)
@@ -64,18 +63,6 @@ struct BundledPokemonEntry: Identifiable, Codable, Hashable {
     let spd: Int
     let baseRecruitRate: Double
     let recruitNote: String
-}
-
-struct WikiStarterEntry: Identifiable, Codable {
-    let id: Int
-    let name: String
-    let type: String
-    let iqGroup: String
-    let role: String
-    let nature: String
-    let auraColor: String
-    let signatureMove: String
-    let notes: String
 }
 
 struct WikiDungeonEntry: Identifiable, Codable, Hashable {
@@ -156,7 +143,6 @@ struct PMDWikiDatabase {
         pokedex.first(where: { $0.id == dexID })?.name ?? "Pokémon #\(dexID)"
     }
 
-    // Resolve any hyperlinked article name across Pokémon, Items, Bosses, Dungeons, Chapters, and Special Episodes
     static func resolveArticle(named query: String) -> WikiArticleTarget? {
         let q = query.trimmingCharacters(in: .whitespacesAndNewlines)
         if let item = items.first(where: { $0.name.caseInsensitiveCompare(q) == .orderedSame }) {
@@ -186,8 +172,8 @@ struct PMDWikiDatabase {
             protagonist: "Bidoof (with Jirachi)", protagonistDexID: 399,
             unlockRequirement: "Complete Main Story Chapter 4 (Waterfall Cave).",
             dungeons: "Star Cave (B1F–B14F + Pit)",
-            storySummary: "Set before your hero arrives in Treasure Town, Bidoof joins Wigglytuff's Guild as a clumsy rookie. Duped by Snover, Bidoof discovers the legendary Star Cave where Jirachi slumbers—and instead of wishing for power, wishes for new friends to join the Guild (leading directly to your hero and partner!).",
-            keyTips: "Bidoof starts at Lv. 14 with Rollout and Defense Curl. Save Oran Berries and Reviver Seeds for the Jirachi boss battle at Star Cave Pit—Jirachi uses Confusion and Rest.",
+            storySummary: "Set before your hero arrives in Treasure Town, Bidoof joins Wigglytuff's Guild as a clumsy rookie. Duped by Snover, Bidoof discovers the legendary Star Cave where Jirachi slumbers—and instead of wishing for power, wishes for new friends to join the Guild.",
+            keyTips: "Bidoof starts at Lv. 14 with Rollout and Defense Curl. Save Oran Berries and Reviver Seeds for the Jirachi boss battle at Star Cave Pit.",
             rewards: "Unlocks Star Cave in the main game and transfers all earned Poké and items to your main save file.",
             relatedLinks: ["Bidoof", "Jirachi", "Reviver Seed", "Oran Berry"]
         ),
@@ -226,7 +212,7 @@ struct PMDWikiDatabase {
             protagonist: "Grovyle & Dusknoir", protagonistDexID: 253,
             unlockRequirement: "Complete Main Story Chapter 20 (Defeat Primal Dialga).",
             dungeons: "Barren Valley (14F) → Dark Wasteland (9F) → Temporal Tower (13F) → Vast Ice Mountain (15F)",
-            storySummary: "The emotional epilogue to the future timeline: after dragging Dusknoir back into the future, Grovyle discovers the planet is still paralyzed. Forming an uneasy alliance with Dusknoir, they climb Vast Ice Mountain to confront Primal Dialga—until Arceus spares the future timeline as a reward for saving the past!",
+            storySummary: "After dragging Dusknoir back into the future, Grovyle discovers the planet is still paralyzed. Forming an uneasy alliance with Dusknoir, they climb Vast Ice Mountain to confront Primal Dialga—until Arceus spares the future timeline as a reward for saving the past!",
             keyTips: "Grovyle and Dusknoir start around Lv. 42–45. Link Dusknoir's Shadow Punch + Ice Punch and save Reviver Seeds for Primal Dialga at Vast Ice Mountain Pinnacle.",
             rewards: "Completes the canon story of Grovyle, Dusknoir, and Shiny Celebi.",
             relatedLinks: ["Grovyle", "Dusknoir", "Celebi", "Primal Dialga"]
@@ -282,7 +268,6 @@ struct PMDWikiDatabase {
     ]
 }
 
-// Reusable Hyperlink Chip Bar for Navigating Between Wiki Articles
 struct WikiCrossLinksSection: View {
     let links: [String]
     let onNavigate: (WikiArticleTarget) -> Void
@@ -300,24 +285,26 @@ struct WikiCrossLinksSection: View {
                     .font(.headline)
                     .foregroundColor(t.gold)
 
-                FlowLayoutLinks(items: resolved) { name, target in
-                    Button {
-                        onNavigate(target)
-                    } label: {
-                        HStack(spacing: 4) {
-                            Image(systemName: "arrow.up.right.square.fill")
-                                .font(.caption2)
-                            Text(name)
-                                .font(.caption.bold())
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 135), spacing: 8)], alignment: .leading, spacing: 8) {
+                    ForEach(resolved, id: \.0) { name, target in
+                        Button {
+                            onNavigate(target)
+                        } label: {
+                            HStack(spacing: 4) {
+                                Image(systemName: "arrow.up.right.square.fill")
+                                    .font(.caption2)
+                                Text(name)
+                                    .font(.caption.bold())
+                            }
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 6)
+                            .background(t.accent.opacity(0.2))
+                            .foregroundColor(t.accent)
+                            .cornerRadius(8)
+                            .overlay(RoundedRectangle(cornerRadius: 8).stroke(t.accent.opacity(0.6), lineWidth: 1))
                         }
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 6)
-                        .background(t.accent.opacity(0.2))
-                        .foregroundColor(t.accent)
-                        .cornerRadius(8)
-                        .overlay(RoundedRectangle(cornerRadius: 8).stroke(t.accent.opacity(0.6), lineWidth: 1))
+                        .buttonStyle(.plain)
                     }
-                    .buttonStyle(.plain)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -326,23 +313,8 @@ struct WikiCrossLinksSection: View {
     }
 }
 
-struct FlowLayoutLinks<Data: RandomAccessCollection, Content: View>: View where Data.Element == (String, WikiArticleTarget) {
-    let items: Data
-    let content: (String, WikiArticleTarget) -> Content
-
-    var body: some View {
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: 135), spacing: 8)], alignment: .leading, spacing: 8) {
-            ForEach(Array(items), id: \.0) { name, target in
-                content(name, target)
-            }
-        }
-    }
-}
-
 struct PMDWikiView: View {
     @ObservedObject private var themeMgr = PMDThemeManager.shared
-    @ObservedObject private var syncMgr = OfflineWikiSyncManager.shared
-
     @State private var selectedCategory: WikiCategory = .story
     @State private var searchText: String = ""
     @State private var pokedexFilter: PokedexFilter = .all
@@ -364,371 +336,414 @@ struct PMDWikiView: View {
         let t = themeMgr.current
         NavigationStack(path: $navPath) {
             VStack(spacing: 10) {
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 8) {
-                        ForEach(WikiCategory.allCases) { cat in
-                            Button {
-                                withAnimation(.easeInOut(duration: 0.18)) {
-                                    selectedCategory = cat
-                                }
-                            } label: {
-                                Label(cat.rawValue, systemImage: cat.icon)
-                                    .font(.caption.bold())
-                                    .padding(.horizontal, 12)
-                                    .padding(.vertical, 8)
-                                    .background(selectedCategory == cat ? t.accent : t.cardBackground)
-                                    .foregroundColor(selectedCategory == cat ? (t.isLight ? .white : .black) : t.primaryText)
-                                    .cornerRadius(20)
-                                    .overlay(RoundedRectangle(cornerRadius: 20).stroke(t.gold.opacity(0.7), lineWidth: 1.2))
-                            }
-                            .buttonStyle(.plain)
-                        }
-                    }
-                    .padding(.horizontal)
-                }
-                .padding(.top, 8)
-
-                HStack(spacing: 8) {
-                    Image(systemName: "magnifyingglass")
-                        .foregroundColor(t.secondaryText)
-                    TextField("Search \(selectedCategory.rawValue)...", text: $searchText)
-                        .foregroundColor(t.primaryText)
-                    if !searchText.isEmpty {
-                        Button { searchText = "" } label: {
-                            Image(systemName: "xmark.circle.fill")
-                                .foregroundColor(t.secondaryText)
-                        }
-                    }
-                    if selectedCategory == .pokedex {
-                        Button {
-                            withAnimation { isGridView.toggle() }
-                        } label: {
-                            Image(systemName: isGridView ? "list.bullet" : "square.grid.3x3.fill")
-                                .foregroundColor(t.gold)
-                        }
-                    }
-                }
-                .padding(10)
-                .background(t.cardBackground)
-                .cornerRadius(12)
-                .overlay(RoundedRectangle(cornerRadius: 12).stroke(t.cardBorder.opacity(0.6), lineWidth: 1))
-                .padding(.horizontal)
-
+                categoryBar(t: t)
+                searchBar(t: t)
                 if selectedCategory == .pokedex {
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(spacing: 6) {
-                            ForEach(PokedexFilter.allCases) { f in
-                                Button {
-                                    pokedexFilter = f
-                                } label: {
-                                    Text(f.rawValue)
-                                        .font(.caption2.bold())
-                                        .padding(.horizontal, 10)
-                                        .padding(.vertical, 5)
-                                        .background(pokedexFilter == f ? t.gold : t.cardBackground)
-                                        .foregroundColor(pokedexFilter == f ? .black : t.primaryText)
-                                        .cornerRadius(12)
-                                }
-                                .buttonStyle(.plain)
-                            }
-                        }
-                        .padding(.horizontal)
-                    }
+                    pokedexFilterBar(t: t)
                 }
-
                 ScrollView {
                     LazyVStack(spacing: 12) {
                         wikiCategoryContent(t: t)
+                    }
+                    .padding(.horizontal)
+                    .padding(.bottom, 24)
+                }
+            }
+            .navigationDestination(for: WikiArticleTarget.self) { target in
+                WikiArticleDetailView(target: target) { nextTarget in
+                    navPath.append(nextTarget)
+                }
+            }
+        }
+    }
+
+    private func categoryBar(t: PMDAppTheme) -> some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                ForEach(WikiCategory.allCases) { cat in
+                    Button {
+                        withAnimation(.easeInOut(duration: 0.18)) {
+                            selectedCategory = cat
+                        }
+                    } label: {
+                        Label(cat.rawValue, systemImage: cat.icon)
+                            .font(.caption.bold())
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 8)
+                            .background(selectedCategory == cat ? t.accent : t.cardBackground)
+                            .foregroundColor(selectedCategory == cat ? (t.isLight ? .white : .black) : t.primaryText)
+                            .cornerRadius(20)
+                            .overlay(RoundedRectangle(cornerRadius: 20).stroke(t.gold.opacity(0.7), lineWidth: 1.2))
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            .padding(.horizontal)
+        }
+        .padding(.top, 8)
+    }
+
+    private func searchBar(t: PMDAppTheme) -> some View {
+        HStack(spacing: 8) {
+            Image(systemName: "magnifyingglass")
+                .foregroundColor(t.secondaryText)
+            TextField("Search \(selectedCategory.rawValue)...", text: $searchText)
+                .foregroundColor(t.primaryText)
+            if !searchText.isEmpty {
+                Button { searchText = "" } label: {
+                    Image(systemName: "xmark.circle.fill")
+                        .foregroundColor(t.secondaryText)
+                }
+            }
+            if selectedCategory == .pokedex {
+                Button {
+                    withAnimation { isGridView.toggle() }
+                } label: {
+                    Image(systemName: isGridView ? "list.bullet" : "square.grid.3x3.fill")
+                        .foregroundColor(t.gold)
+                }
+            }
+        }
+        .padding(10)
+        .background(t.cardBackground)
+        .cornerRadius(12)
+        .overlay(RoundedRectangle(cornerRadius: 12).stroke(t.cardBorder.opacity(0.6), lineWidth: 1))
+        .padding(.horizontal)
+    }
+
+    private func pokedexFilterBar(t: PMDAppTheme) -> some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 6) {
+                ForEach(PokedexFilter.allCases) { f in
+                    Button {
+                        pokedexFilter = f
+                    } label: {
+                        Text(f.rawValue)
+                            .font(.caption2.bold())
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 5)
+                            .background(pokedexFilter == f ? t.gold : t.cardBackground)
+                            .foregroundColor(pokedexFilter == f ? .black : t.primaryText)
+                            .cornerRadius(12)
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            .padding(.horizontal)
         }
     }
 
     @ViewBuilder
     private func wikiCategoryContent(t: PMDAppTheme) -> some View {
         switch selectedCategory {
-                        case .story:
-                            ForEach(["Main Story", "Post-Game Story"], id: \.self) { actName in
-                                Text(actName == "Main Story" ? "Main Story (Chapters 1–20)" : "Post-Game Story (Chapters 21–28)")
-                                    .font(.headline)
+        case .story:
+            storyListSection(t: t)
+        case .pokedex:
+            pokedexListSection(t: t)
+        case .items:
+            itemsListSection(t: t)
+        case .dungeons:
+            dungeonsListSection(t: t)
+        case .episodes:
+            episodesListSection(t: t)
+        case .mechanics:
+            mechanicsListSection(t: t)
+        }
+    }
+
+    @ViewBuilder
+    private func storyListSection(t: PMDAppTheme) -> some View {
+        ForEach(["Main Story", "Post-Game Story"], id: \.self) { actName in
+            Text(actName == "Main Story" ? "Main Story (Chapters 1–20)" : "Post-Game Story (Chapters 21–28)")
+                .font(.headline)
+                .foregroundColor(t.gold)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.top, 4)
+
+            ForEach(filteredChapters.filter { $0.act == actName }) { ch in
+                HStack(spacing: 12) {
+                    Button {
+                        toggleStep("ch_\(ch.id)")
+                    } label: {
+                        Image(systemName: completedSteps.contains("ch_\(ch.id)") ? "checkmark.circle.fill" : "circle")
+                            .font(.title3)
+                            .foregroundColor(completedSteps.contains("ch_\(ch.id)") ? .green : t.gold)
+                    }
+                    .buttonStyle(.plain)
+
+                    Button {
+                        navPath.append(.chapter(ch))
+                    } label: {
+                        HStack(spacing: 10) {
+                            CachedPokemonPortrait(dexID: ch.bossDexID, fallbackSymbol: "book.fill", size: 48)
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text("\(ch.chapter): \(ch.title)")
+                                    .font(.subheadline.bold())
+                                    .strikethrough(completedSteps.contains("ch_\(ch.id)"))
+                                    .multilineTextAlignment(.leading)
+                                Text(ch.dungeon)
+                                    .font(.caption2.bold())
                                     .foregroundColor(t.gold)
-                                    .frame(maxWidth: .infinity, alignment: .leading)
-                                    .padding(.top, 4)
-
-                                ForEach(filteredChapters.filter { $0.act == actName }) { ch in
-                                    HStack(spacing: 12) {
-                                        Button {
-                                            toggleStep("ch_\(ch.id)")
-                                        } label: {
-                                            Image(systemName: completedSteps.contains("ch_\(ch.id)") ? "checkmark.circle.fill" : "circle")
-                                                .font(.title3)
-                                                .foregroundColor(completedSteps.contains("ch_\(ch.id)") ? .green : t.gold)
-                                        }
-                                        .buttonStyle(.plain)
-
-                                        Button {
-                                            navPath.append(.chapter(ch))
-                                        } label: {
-                                            HStack(spacing: 10) {
-                                                CachedPokemonPortrait(dexID: ch.bossDexID, fallbackSymbol: "book.fill", size: 48)
-                                                VStack(alignment: .leading, spacing: 3) {
-                                                    Text("\(ch.chapter): \(ch.title)")
-                                                        .font(.subheadline.bold())
-                                                        .strikethrough(completedSteps.contains("ch_\(ch.id)"))
-                                                        .multilineTextAlignment(.leading)
-                                                    Text(ch.dungeon)
-                                                        .font(.caption2.bold())
-                                                        .foregroundColor(t.gold)
-                                                    Text(ch.summary)
-                                                        .font(.caption2)
-                                                        .foregroundColor(t.secondaryText)
-                                                        .lineLimit(2)
-                                                        .multilineTextAlignment(.leading)
-                                                }
-                                                Spacer()
-                                                Image(systemName: "chevron.right")
-                                                    .font(.caption.bold())
-                                                    .foregroundColor(t.accent)
-                                            }
-                                        }
-                                        .buttonStyle(.plain)
-                                    }
-                                    .pmdCard()
-                                }
+                                Text(ch.summary)
+                                    .font(.caption2)
+                                    .foregroundColor(t.secondaryText)
+                                    .lineLimit(2)
+                                    .multilineTextAlignment(.leading)
                             }
-
-                        case .pokedex:
-                            if isGridView {
-                                LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
-                                    ForEach(filteredPokedex) { p in
-                                        Button {
-                                            navPath.append(.pokemon(p))
-                                        } label: {
-                                            VStack(spacing: 5) {
-                                                CachedPokemonPortrait(dexID: p.id, fallbackSymbol: "sparkles", size: 64)
-                                                Text(String(format: "#%03d", p.id))
-                                                    .font(.caption2.monospacedDigit())
-                                                    .foregroundColor(t.gold)
-                                                Text(p.name)
-                                                    .font(.caption.bold())
-                                                    .lineLimit(1)
-                                                Text("IQ \(p.iqGroup)")
-                                                    .font(.system(size: 10, weight: .bold))
-                                                    .padding(.horizontal, 6)
-                                                    .padding(.vertical, 2)
-                                                    .background(t.accent.opacity(0.2))
-                                                    .foregroundColor(t.accent)
-                                                    .cornerRadius(4)
-                                            }
-                                            .frame(maxWidth: .infinity)
-                                            .padding(.vertical, 10)
-                                            .padding(.horizontal, 6)
-                                            .background(t.cardBackground)
-                                            .cornerRadius(12)
-                                            .overlay(RoundedRectangle(cornerRadius: 12).stroke(t.gold.opacity(0.45), lineWidth: 1.2))
-                                        }
-                                        .buttonStyle(.plain)
-                                    }
-                                }
-                            } else {
-                                ForEach(filteredPokedex) { p in
-                                    Button {
-                                        navPath.append(.pokemon(p))
-                                    } label: {
-                                        HStack(spacing: 12) {
-                                            CachedPokemonPortrait(dexID: p.id, fallbackSymbol: "sparkles", size: 54)
-                                            VStack(alignment: .leading, spacing: 4) {
-                                                HStack {
-                                                    Text(String(format: "#%03d %@", p.id, p.name))
-                                                        .font(.headline)
-                                                    Spacer()
-                                                    Text("IQ \(p.iqGroup)")
-                                                        .font(.caption2.bold())
-                                                        .padding(.horizontal, 7)
-                                                        .padding(.vertical, 3)
-                                                        .background(t.gold.opacity(0.22))
-                                                        .foregroundColor(t.gold)
-                                                        .cornerRadius(6)
-                                                }
-                                                Text(p.types.joined(separator: " / "))
-                                                    .font(.caption.bold())
-                                                    .foregroundColor(t.accent)
-                                            }
-                                            Image(systemName: "chevron.right")
-                                                .font(.caption)
-                                                .foregroundColor(t.accent)
-                                        }
-                                        .pmdCard()
-                                    }
-                                    .buttonStyle(.plain)
-                                }
-                            }
-
-                        case .items:
-                            ForEach(filteredItems) { item in
-                                Button {
-                                    navPath.append(.item(item))
-                                } label: {
-                                    HStack(spacing: 12) {
-                                        CachedItemSpriteView(spriteKey: item.spriteKey, tintColor: t.gold, size: 50)
-                                        VStack(alignment: .leading, spacing: 4) {
-                                            HStack {
-                                                Text(item.name)
-                                                    .font(.headline)
-                                                Spacer()
-                                                Text(item.buyPrice)
-                                                    .font(.caption2.bold())
-                                                    .foregroundColor(t.gold)
-                                            }
-                                            Text(item.category)
-                                                .font(.caption2.bold())
-                                                .foregroundColor(t.accent)
-                                            Text(item.effect)
-                                                .font(.caption)
-                                                .lineLimit(2)
-                                                .multilineTextAlignment(.leading)
-                                        }
-                                        Image(systemName: "chevron.right")
-                                            .font(.caption)
-                                            .foregroundColor(t.accent)
-                                    }
-                                    .pmdCard()
-                                }
-                                .buttonStyle(.plain)
-                            }
-
-                        case .dungeons:
-                            Text("Major Boss Articles")
-                                .font(.headline)
-                                .foregroundColor(t.gold)
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                            ForEach(filteredBosses) { b in
-                                Button {
-                                    navPath.append(.boss(b))
-                                } label: {
-                                    HStack(spacing: 12) {
-                                        CachedPokemonPortrait(dexID: b.id, fallbackSymbol: "flame.fill", size: 56)
-                                        VStack(alignment: .leading, spacing: 4) {
-                                            HStack {
-                                                Text(b.name)
-                                                    .font(.headline)
-                                                Spacer()
-                                                Text(b.hp)
-                                                    .font(.caption.bold())
-                                                    .foregroundColor(t.gold)
-                                            }
-                                            Text("\(b.location) • \(b.types)")
-                                                .font(.caption.bold())
-                                                .foregroundColor(t.accent)
-                                        }
-                                        Image(systemName: "chevron.right")
-                                            .font(.caption)
-                                            .foregroundColor(t.accent)
-                                    }
-                                    .pmdCard()
-                                }
-                                .buttonStyle(.plain)
-                            }
-
-                            Text("Dungeon Articles")
-                                .font(.headline)
-                                .foregroundColor(t.gold)
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                                .padding(.top, 4)
-                            ForEach(filteredDungeons) { d in
-                                Button {
-                                    navPath.append(.dungeon(d))
-                                } label: {
-                                    HStack {
-                                        VStack(alignment: .leading, spacing: 4) {
-                                            Text(d.name)
-                                                .font(.headline)
-                                            Text("\(d.arc) • \(d.floors)")
-                                                .font(.caption.bold())
-                                                .foregroundColor(t.accent)
-                                            Text("Boss: \(d.boss)")
-                                                .font(.caption2)
-                                                .foregroundColor(t.secondaryText)
-                                        }
-                                        Spacer()
-                                        Image(systemName: "chevron.right")
-                                            .font(.caption)
-                                            .foregroundColor(t.accent)
-                                    }
-                                    .pmdCard()
-                                }
-                                .buttonStyle(.plain)
-                            }
-
-                        case .episodes:
-                            ForEach(PMDWikiDatabase.specialEpisodes) { ep in
-                                Button {
-                                    navPath.append(.episode(ep))
-                                } label: {
-                                    HStack(spacing: 12) {
-                                        CachedPokemonPortrait(dexID: ep.protagonistDexID, fallbackSymbol: "film.fill", size: 58)
-                                        VStack(alignment: .leading, spacing: 4) {
-                                            Text(ep.number)
-                                                .font(.caption2.bold())
-                                                .foregroundColor(t.gold)
-                                            Text(ep.title)
-                                                .font(.headline)
-                                            Text("Play as: \(ep.protagonist)")
-                                                .font(.caption.bold())
-                                                .foregroundColor(t.accent)
-                                            Text(ep.unlockRequirement)
-                                                .font(.caption2)
-                                                .foregroundColor(t.secondaryText)
-                                                .lineLimit(1)
-                                        }
-                                        Spacer()
-                                        Image(systemName: "chevron.right")
-                                            .font(.caption)
-                                            .foregroundColor(t.accent)
-                                    }
-                                    .pmdCard()
-                                }
-                                .buttonStyle(.plain)
-                            }
-
-                        case .mechanics:
-                            FullPersonalityQuizView()
-
-                            Text("Luminous Spring Special Evolutions")
-                                .font(.headline)
-                                .foregroundColor(t.gold)
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                            ForEach(PMDExtraData.evolutions) { evo in
-                                HStack(spacing: 10) {
-                                    CachedPokemonPortrait(dexID: evo.id, fallbackSymbol: "sparkles", size: 46)
-                                    VStack(alignment: .leading, spacing: 3) {
-                                        Text("\(evo.baseName) → \(evo.evolvedName)")
-                                            .font(.subheadline.bold())
-                                        Text(evo.requirement)
-                                            .font(.caption2)
-                                            .foregroundColor(t.accent)
-                                    }
-                                    Spacer()
-                                }
-                                .pmdCard()
-                            }
-
-                            Text("IQ Groups (A–H)")
-                                .font(.headline)
-                                .foregroundColor(t.gold)
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                            ForEach(PMDWikiDatabase.iqGroups) { g in
-                                VStack(alignment: .leading, spacing: 4) {
-                                    Text(g.group)
-                                        .font(.subheadline.bold())
-                                        .foregroundColor(t.accent)
-                                    Text("Standout Skills: \(g.standoutSkills)")
-                                        .font(.caption.bold())
-                                    Text("Notable Pokémon: \(g.notableMembers)")
-                                        .font(.caption2)
-                                        .foregroundColor(t.secondaryText)
-                                }
-                                .pmdCard()
-                            }
+                            Spacer()
+                            Image(systemName: "chevron.right")
+                                .font(.caption.bold())
+                                .foregroundColor(t.accent)
                         }
+                    }
+                    .buttonStyle(.plain)
+                }
+                .pmdCard()
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func pokedexListSection(t: PMDAppTheme) -> some View {
+        if isGridView {
+            LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
+                ForEach(filteredPokedex) { p in
+                    Button {
+                        navPath.append(.pokemon(p))
+                    } label: {
+                        VStack(spacing: 5) {
+                            CachedPokemonPortrait(dexID: p.id, fallbackSymbol: "sparkles", size: 64)
+                            Text(String(format: "#%03d", p.id))
+                                .font(.caption2.monospacedDigit())
+                                .foregroundColor(t.gold)
+                            Text(p.name)
+                                .font(.caption.bold())
+                                .lineLimit(1)
+                            Text("IQ \(p.iqGroup)")
+                                .font(.system(size: 10, weight: .bold))
+                                .padding(.horizontal, 6)
+                                .padding(.vertical, 2)
+                                .background(t.accent.opacity(0.2))
+                                .foregroundColor(t.accent)
+                                .cornerRadius(4)
+                        }
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 10)
+                        .padding(.horizontal, 6)
+                        .background(t.cardBackground)
+                        .cornerRadius(12)
+                        .overlay(RoundedRectangle(cornerRadius: 12).stroke(t.gold.opacity(0.45), lineWidth: 1.2))
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+        } else {
+            ForEach(filteredPokedex) { p in
+                Button {
+                    navPath.append(.pokemon(p))
+                } label: {
+                    HStack(spacing: 12) {
+                        CachedPokemonPortrait(dexID: p.id, fallbackSymbol: "sparkles", size: 54)
+                        VStack(alignment: .leading, spacing: 4) {
+                            HStack {
+                                Text(String(format: "#%03d %@", p.id, p.name))
+                                    .font(.headline)
+                                Spacer()
+                                Text("IQ \(p.iqGroup)")
+                                    .font(.caption2.bold())
+                                    .padding(.horizontal, 7)
+                                    .padding(.vertical, 3)
+                                    .background(t.gold.opacity(0.22))
+                                    .foregroundColor(t.gold)
+                                    .cornerRadius(6)
+                            }
+                            Text(p.types.joined(separator: " / "))
+                                .font(.caption.bold())
+                                .foregroundColor(t.accent)
+                        }
+                        Image(systemName: "chevron.right")
+                            .font(.caption)
+                            .foregroundColor(t.accent)
+                    }
+                    .pmdCard()
+                }
+                .buttonStyle(.plain)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func itemsListSection(t: PMDAppTheme) -> some View {
+        ForEach(filteredItems) { item in
+            Button {
+                navPath.append(.item(item))
+            } label: {
+                HStack(spacing: 12) {
+                    CachedItemSpriteView(spriteKey: item.spriteKey, tintColor: t.gold, size: 50)
+                    VStack(alignment: .leading, spacing: 4) {
+                        HStack {
+                            Text(item.name)
+                                .font(.headline)
+                            Spacer()
+                            Text(item.buyPrice)
+                                .font(.caption2.bold())
+                                .foregroundColor(t.gold)
+                        }
+                        Text(item.category)
+                            .font(.caption2.bold())
+                            .foregroundColor(t.accent)
+                        Text(item.effect)
+                            .font(.caption)
+                            .lineLimit(2)
+                            .multilineTextAlignment(.leading)
+                    }
+                    Image(systemName: "chevron.right")
+                        .font(.caption)
+                        .foregroundColor(t.accent)
+                }
+                .pmdCard()
+            }
+            .buttonStyle(.plain)
+        }
+    }
+
+    @ViewBuilder
+    private func dungeonsListSection(t: PMDAppTheme) -> some View {
+        Text("Major Boss Articles")
+            .font(.headline)
+            .foregroundColor(t.gold)
+            .frame(maxWidth: .infinity, alignment: .leading)
+        ForEach(filteredBosses) { b in
+            Button {
+                navPath.append(.boss(b))
+            } label: {
+                HStack(spacing: 12) {
+                    CachedPokemonPortrait(dexID: b.id, fallbackSymbol: "flame.fill", size: 56)
+                    VStack(alignment: .leading, spacing: 4) {
+                        HStack {
+                            Text(b.name)
+                                .font(.headline)
+                            Spacer()
+                            Text(b.hp)
+                                .font(.caption.bold())
+                                .foregroundColor(t.gold)
+                        }
+                        Text("\(b.location) • \(b.types)")
+                            .font(.caption.bold())
+                            .foregroundColor(t.accent)
+                    }
+                    Image(systemName: "chevron.right")
+                        .font(.caption)
+                        .foregroundColor(t.accent)
+                }
+                .pmdCard()
+            }
+            .buttonStyle(.plain)
+        }
+
+        Text("Dungeon Articles")
+            .font(.headline)
+            .foregroundColor(t.gold)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.top, 4)
+        ForEach(filteredDungeons) { d in
+            Button {
+                navPath.append(.dungeon(d))
+            } label: {
+                HStack {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(d.name)
+                            .font(.headline)
+                        Text("\(d.arc) • \(d.floors)")
+                            .font(.caption.bold())
+                            .foregroundColor(t.accent)
+                        Text("Boss: \(d.boss)")
+                            .font(.caption2)
+                            .foregroundColor(t.secondaryText)
+                    }
+                    Spacer()
+                    Image(systemName: "chevron.right")
+                        .font(.caption)
+                        .foregroundColor(t.accent)
+                }
+                .pmdCard()
+            }
+            .buttonStyle(.plain)
+        }
+    }
+
+    @ViewBuilder
+    private func episodesListSection(t: PMDAppTheme) -> some View {
+        ForEach(PMDWikiDatabase.specialEpisodes) { ep in
+            Button {
+                navPath.append(.episode(ep))
+            } label: {
+                HStack(spacing: 12) {
+                    CachedPokemonPortrait(dexID: ep.protagonistDexID, fallbackSymbol: "film.fill", size: 58)
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(ep.number)
+                            .font(.caption2.bold())
+                            .foregroundColor(t.gold)
+                        Text(ep.title)
+                            .font(.headline)
+                        Text("Play as: \(ep.protagonist)")
+                            .font(.caption.bold())
+                            .foregroundColor(t.accent)
+                        Text(ep.unlockRequirement)
+                            .font(.caption2)
+                            .foregroundColor(t.secondaryText)
+                            .lineLimit(1)
+                    }
+                    Spacer()
+                    Image(systemName: "chevron.right")
+                        .font(.caption)
+                        .foregroundColor(t.accent)
+                }
+                .pmdCard()
+            }
+            .buttonStyle(.plain)
+        }
+    }
+
+    @ViewBuilder
+    private func mechanicsListSection(t: PMDAppTheme) -> some View {
+        FullPersonalityQuizView()
+
+        Text("Luminous Spring Special Evolutions")
+            .font(.headline)
+            .foregroundColor(t.gold)
+            .frame(maxWidth: .infinity, alignment: .leading)
+        ForEach(PMDExtraData.evolutions) { evo in
+            HStack(spacing: 10) {
+                CachedPokemonPortrait(dexID: evo.id, fallbackSymbol: "sparkles", size: 46)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("\(evo.baseName) → \(evo.evolvedName)")
+                        .font(.subheadline.bold())
+                    Text(evo.requirement)
+                        .font(.caption2)
+                        .foregroundColor(t.accent)
+                }
+                Spacer()
+            }
+            .pmdCard()
+        }
+
+        Text("IQ Groups (A–H)")
+            .font(.headline)
+            .foregroundColor(t.gold)
+            .frame(maxWidth: .infinity, alignment: .leading)
+        ForEach(PMDWikiDatabase.iqGroups) { g in
+            VStack(alignment: .leading, spacing: 4) {
+                Text(g.group)
+                    .font(.subheadline.bold())
+                    .foregroundColor(t.accent)
+                Text("Standout Skills: \(g.standoutSkills)")
+                    .font(.caption.bold())
+                Text("Notable Pokémon: \(g.notableMembers)")
+                    .font(.caption2)
+                    .foregroundColor(t.secondaryText)
+            }
+            .pmdCard()
         }
     }
 
@@ -773,9 +788,6 @@ struct PMDWikiView: View {
     }
 }
 
-// ==========================================
-// Full Formatted Hyperlinked Wiki Article Page
-// ==========================================
 struct WikiArticleDetailView: View {
     let target: WikiArticleTarget
     let onNavigate: (WikiArticleTarget) -> Void
@@ -789,165 +801,17 @@ struct WikiArticleDetailView: View {
             VStack(alignment: .leading, spacing: 14) {
                 switch target {
                 case .chapter(let ch):
-                    HStack(spacing: 14) {
-                        CachedPokemonPortrait(dexID: ch.bossDexID, fallbackSymbol: "book.fill", size: 74)
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text("\(ch.act) • \(ch.chapter)")
-                                .font(.caption.bold())
-                                .foregroundColor(t.gold)
-                            Text(ch.title)
-                                .font(.title2.bold())
-                            Text(ch.dungeon)
-                                .font(.caption.bold())
-                                .foregroundColor(t.accent)
-                        }
-                        Spacer()
-                    }
-                    .pmdCard()
-
-                    articleSection(title: "Chapter Walkthrough", icon: "text.book.closed.fill", bodyText: ch.walkthroughBody, accent: t.gold)
-                    articleSection(title: "Boss & Dungeon Strategy (\(ch.bossName))", icon: "flame.fill", bodyText: ch.bossTactics, accent: t.accent)
-                    WikiCrossLinksSection(links: ch.relatedArticles, onNavigate: onNavigate)
-
+                    chapterArticle(ch: ch, t: t)
                 case .episode(let ep):
-                    HStack(spacing: 14) {
-                        CachedPokemonPortrait(dexID: ep.protagonistDexID, fallbackSymbol: "film.fill", size: 76)
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text(ep.number)
-                                .font(.caption.bold())
-                                .foregroundColor(t.gold)
-                            Text(ep.title)
-                                .font(.title2.bold())
-                            Text("Protagonist: \(ep.protagonist)")
-                                .font(.caption.bold())
-                                .foregroundColor(t.accent)
-                        }
-                        Spacer()
-                    }
-                    .pmdCard()
-
-                    articleSection(title: "How to Unlock", icon: "lock.open.fill", bodyText: ep.unlockRequirement, accent: t.gold)
-                    articleSection(title: "Dungeons Traversed", icon: "map.fill", bodyText: ep.dungeons, accent: t.accent)
-                    articleSection(title: "Story & Lore Summary", icon: "sparkles", bodyText: ep.storySummary, accent: t.gold)
-                    articleSection(title: "Walkthrough & Boss Tips", icon: "shield.fill", bodyText: ep.keyTips, accent: t.accent)
-                    articleSection(title: "Completion Rewards", icon: "gift.fill", bodyText: ep.rewards, accent: t.gold)
-                    WikiCrossLinksSection(links: ep.relatedLinks, onNavigate: onNavigate)
-
+                    episodeArticle(ep: ep, t: t)
                 case .item(let item):
-                    HStack(spacing: 16) {
-                        CachedItemSpriteView(spriteKey: item.spriteKey, tintColor: t.gold, size: 72)
-                        VStack(alignment: .leading, spacing: 5) {
-                            Text(item.category.uppercased())
-                                .font(.caption2.bold())
-                                .foregroundColor(t.gold)
-                            Text(item.name)
-                                .font(.title2.bold())
-                            Text("Kecleon Buy Price: \(item.buyPrice)")
-                                .font(.caption.bold())
-                                .foregroundColor(t.accent)
-                        }
-                        Spacer()
-                    }
-                    .pmdCard()
-
-                    articleSection(title: "In-Depth Item Mechanics", icon: "bag.fill", bodyText: item.fullArticle, accent: t.gold)
-                    articleSection(title: "Where to Find / Farm", icon: "mappin.and.ellipse", bodyText: item.howToGet, accent: t.accent)
-                    WikiCrossLinksSection(links: item.relatedLinks, onNavigate: onNavigate)
-
+                    itemArticle(item: item, t: t)
                 case .dungeon(let d):
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text(d.arc)
-                            .font(.caption.bold())
-                            .foregroundColor(t.gold)
-                        Text(d.name)
-                            .font(.title2.bold())
-                        HStack {
-                            Label(d.floors, systemImage: "stairs")
-                            Spacer()
-                            Label(d.rules, systemImage: "exclamationmark.shield.fill")
-                        }
-                        .font(.caption.bold())
-                        .foregroundColor(t.accent)
-                    }
-                    .pmdCard()
-
-                    articleSection(title: "Dungeon Overview", icon: "map.fill", bodyText: d.overview, accent: t.gold)
-                    articleSection(title: "Boss & Key Loot (\(d.boss))", icon: "sparkles", bodyText: "Key Loot: \(d.keyLoot)\n\nField Strategy: \(d.tips)", accent: t.accent)
-                    WikiCrossLinksSection(links: d.relatedLinks, onNavigate: onNavigate)
-
+                    dungeonArticle(d: d, t: t)
                 case .boss(let b):
-                    HStack(spacing: 16) {
-                        CachedPokemonPortrait(dexID: b.id, fallbackSymbol: "flame.fill", size: 78)
-                        VStack(alignment: .leading, spacing: 5) {
-                            Text(b.location)
-                                .font(.caption.bold())
-                                .foregroundColor(t.gold)
-                            Text(b.name)
-                                .font(.title2.bold())
-                            Text("\(b.types) • \(b.hp)")
-                                .font(.caption.bold())
-                                .foregroundColor(t.accent)
-                        }
-                        Spacer()
-                    }
-                    .pmdCard()
-
-                    articleSection(title: "Signature Moveset", icon: "bolt.fill", bodyText: b.moveset, accent: t.gold)
-                    articleSection(title: "Winning Boss Strategy", icon: "shield.lefthalf.filled", bodyText: b.strategy, accent: t.accent)
-                    WikiCrossLinksSection(links: b.relatedLinks, onNavigate: onNavigate)
-
+                    bossArticle(b: b, t: t)
                 case .pokemon(let p):
-                    HStack(spacing: 16) {
-                        CachedPokemonPortrait(dexID: p.id, emotion: "Normal", fallbackSymbol: "sparkles", size: 82)
-                        VStack(alignment: .leading, spacing: 6) {
-                            Text(String(format: "#%03d %@", p.id, p.name))
-                                .font(.title2.bold())
-                            Text(p.types.joined(separator: " / "))
-                                .font(.subheadline.bold())
-                                .foregroundColor(t.accent)
-                            Text("IQ Group \(p.iqGroup) • Base Recruit: \(String(format: "%.1f%%", p.baseRecruitRate))")
-                                .font(.caption.bold())
-                                .foregroundColor(t.gold)
-                        }
-                        Spacer()
-                    }
-                    .pmdCard()
-
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text("Dialogue Portraits")
-                            .font(.headline)
-                            .foregroundColor(t.accent)
-                        HStack(spacing: 10) {
-                            ForEach(["Normal", "Happy", "Determined", "Surprised", "Pain"], id: \.self) { emo in
-                                VStack(spacing: 4) {
-                                    CachedPokemonPortrait(dexID: p.id, emotion: emo, fallbackSymbol: "face.smiling", size: 48)
-                                    Text(emo)
-                                        .font(.system(size: 10, weight: .bold))
-                                        .foregroundColor(t.secondaryText)
-                                }
-                            }
-                        }
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .pmdCard()
-
-                    articleSection(title: "Recruitment & Spawn Guide", icon: "person.badge.plus", bodyText: p.recruitNote, accent: t.gold)
-
-                    VStack(alignment: .leading, spacing: 10) {
-                        Text("Base Stats Breakdown")
-                            .font(.headline)
-                            .foregroundColor(t.accent)
-                        statBar(label: "HP", value: p.hp, tint: .green)
-                        statBar(label: "Attack", value: p.atk, tint: .orange)
-                        statBar(label: "Defense", value: p.def, tint: .blue)
-                        statBar(label: "Sp. Atk", value: p.spAtk, tint: .purple)
-                        statBar(label: "Sp. Def", value: p.spDef, tint: .teal)
-                        statBar(label: "Speed", value: p.spd, tint: .yellow)
-                    }
-                    .pmdCard()
-                    .task {
-                        await syncMgr.fetchEmotionPortraits(for: p.id)
-                    }
+                    pokemonArticle(p: p, t: t)
                 }
             }
             .padding()
@@ -955,6 +819,179 @@ struct WikiArticleDetailView: View {
         .background(PMDAtmosphericBackground())
         .navigationTitle(articleTitle)
         .navigationBarTitleDisplayMode(.inline)
+    }
+
+    @ViewBuilder
+    private func chapterArticle(ch: StoryChapterGuide, t: PMDAppTheme) -> some View {
+        HStack(spacing: 14) {
+            CachedPokemonPortrait(dexID: ch.bossDexID, fallbackSymbol: "book.fill", size: 74)
+            VStack(alignment: .leading, spacing: 4) {
+                Text("\(ch.act) • \(ch.chapter)")
+                    .font(.caption.bold())
+                    .foregroundColor(t.gold)
+                Text(ch.title)
+                    .font(.title2.bold())
+                Text(ch.dungeon)
+                    .font(.caption.bold())
+                    .foregroundColor(t.accent)
+            }
+            Spacer()
+        }
+        .pmdCard()
+
+        articleSection(title: "Chapter Walkthrough", icon: "text.book.closed.fill", bodyText: ch.walkthroughBody, accent: t.gold)
+        articleSection(title: "Boss & Dungeon Strategy (\(ch.bossName))", icon: "flame.fill", bodyText: ch.bossTactics, accent: t.accent)
+        WikiCrossLinksSection(links: ch.relatedArticles, onNavigate: onNavigate)
+    }
+
+    @ViewBuilder
+    private func episodeArticle(ep: SpecialEpisodeArticle, t: PMDAppTheme) -> some View {
+        HStack(spacing: 14) {
+            CachedPokemonPortrait(dexID: ep.protagonistDexID, fallbackSymbol: "film.fill", size: 76)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(ep.number)
+                    .font(.caption.bold())
+                    .foregroundColor(t.gold)
+                Text(ep.title)
+                    .font(.title2.bold())
+                Text("Protagonist: \(ep.protagonist)")
+                    .font(.caption.bold())
+                    .foregroundColor(t.accent)
+            }
+            Spacer()
+        }
+        .pmdCard()
+
+        articleSection(title: "How to Unlock", icon: "lock.open.fill", bodyText: ep.unlockRequirement, accent: t.gold)
+        articleSection(title: "Dungeons Traversed", icon: "map.fill", bodyText: ep.dungeons, accent: t.accent)
+        articleSection(title: "Story & Lore Summary", icon: "sparkles", bodyText: ep.storySummary, accent: t.gold)
+        articleSection(title: "Walkthrough & Boss Tips", icon: "shield.fill", bodyText: ep.keyTips, accent: t.accent)
+        articleSection(title: "Completion Rewards", icon: "gift.fill", bodyText: ep.rewards, accent: t.gold)
+        WikiCrossLinksSection(links: ep.relatedLinks, onNavigate: onNavigate)
+    }
+
+    @ViewBuilder
+    private func itemArticle(item: WikiItemEntry, t: PMDAppTheme) -> some View {
+        HStack(spacing: 16) {
+            CachedItemSpriteView(spriteKey: item.spriteKey, tintColor: t.gold, size: 72)
+            VStack(alignment: .leading, spacing: 5) {
+                Text(item.category.uppercased())
+                    .font(.caption2.bold())
+                    .foregroundColor(t.gold)
+                Text(item.name)
+                    .font(.title2.bold())
+                Text("Kecleon Buy Price: \(item.buyPrice)")
+                    .font(.caption.bold())
+                    .foregroundColor(t.accent)
+            }
+            Spacer()
+        }
+        .pmdCard()
+
+        articleSection(title: "In-Depth Item Mechanics", icon: "bag.fill", bodyText: item.fullArticle, accent: t.gold)
+        articleSection(title: "Where to Find / Farm", icon: "mappin.and.ellipse", bodyText: item.howToGet, accent: t.accent)
+        WikiCrossLinksSection(links: item.relatedLinks, onNavigate: onNavigate)
+    }
+
+    @ViewBuilder
+    private func dungeonArticle(d: WikiDungeonEntry, t: PMDAppTheme) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(d.arc)
+                .font(.caption.bold())
+                .foregroundColor(t.gold)
+            Text(d.name)
+                .font(.title2.bold())
+            HStack {
+                Label(d.floors, systemImage: "stairs")
+                Spacer()
+                Label(d.rules, systemImage: "exclamationmark.shield.fill")
+            }
+            .font(.caption.bold())
+            .foregroundColor(t.accent)
+        }
+        .pmdCard()
+
+        articleSection(title: "Dungeon Overview", icon: "map.fill", bodyText: d.overview, accent: t.gold)
+        articleSection(title: "Boss & Key Loot (\(d.boss))", icon: "sparkles", bodyText: "Key Loot: \(d.keyLoot)\n\nField Strategy: \(d.tips)", accent: t.accent)
+        WikiCrossLinksSection(links: d.relatedLinks, onNavigate: onNavigate)
+    }
+
+    @ViewBuilder
+    private func bossArticle(b: WikiBossEntry, t: PMDAppTheme) -> some View {
+        HStack(spacing: 16) {
+            CachedPokemonPortrait(dexID: b.id, fallbackSymbol: "flame.fill", size: 78)
+            VStack(alignment: .leading, spacing: 5) {
+                Text(b.location)
+                    .font(.caption.bold())
+                    .foregroundColor(t.gold)
+                Text(b.name)
+                    .font(.title2.bold())
+                Text("\(b.types) • \(b.hp)")
+                    .font(.caption.bold())
+                    .foregroundColor(t.accent)
+            }
+            Spacer()
+        }
+        .pmdCard()
+
+        articleSection(title: "Signature Moveset", icon: "bolt.fill", bodyText: b.moveset, accent: t.gold)
+        articleSection(title: "Winning Boss Strategy", icon: "shield.lefthalf.filled", bodyText: b.strategy, accent: t.accent)
+        WikiCrossLinksSection(links: b.relatedLinks, onNavigate: onNavigate)
+    }
+
+    @ViewBuilder
+    private func pokemonArticle(p: BundledPokemonEntry, t: PMDAppTheme) -> some View {
+        HStack(spacing: 16) {
+            CachedPokemonPortrait(dexID: p.id, emotion: "Normal", fallbackSymbol: "sparkles", size: 82)
+            VStack(alignment: .leading, spacing: 6) {
+                Text(String(format: "#%03d %@", p.id, p.name))
+                    .font(.title2.bold())
+                Text(p.types.joined(separator: " / "))
+                    .font(.subheadline.bold())
+                    .foregroundColor(t.accent)
+                Text("IQ Group \(p.iqGroup) • Base Recruit: \(String(format: "%.1f%%", p.baseRecruitRate))")
+                    .font(.caption.bold())
+                    .foregroundColor(t.gold)
+            }
+            Spacer()
+        }
+        .pmdCard()
+
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Dialogue Portraits")
+                .font(.headline)
+                .foregroundColor(t.accent)
+            HStack(spacing: 10) {
+                ForEach(["Normal", "Happy", "Determined", "Surprised", "Pain"], id: \.self) { emo in
+                    VStack(spacing: 4) {
+                        CachedPokemonPortrait(dexID: p.id, emotion: emo, fallbackSymbol: "face.smiling", size: 48)
+                        Text(emo)
+                            .font(.system(size: 10, weight: .bold))
+                            .foregroundColor(t.secondaryText)
+                    }
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .pmdCard()
+
+        articleSection(title: "Recruitment & Spawn Guide", icon: "person.badge.plus", bodyText: p.recruitNote, accent: t.gold)
+
+        VStack(alignment: .leading, spacing: 10) {
+            Text("Base Stats Breakdown")
+                .font(.headline)
+                .foregroundColor(t.accent)
+            statBar(label: "HP", value: p.hp, tint: .green)
+            statBar(label: "Attack", value: p.atk, tint: .orange)
+            statBar(label: "Defense", value: p.def, tint: .blue)
+            statBar(label: "Sp. Atk", value: p.spAtk, tint: .purple)
+            statBar(label: "Sp. Def", value: p.spDef, tint: .teal)
+            statBar(label: "Speed", value: p.spd, tint: .yellow)
+        }
+        .pmdCard()
+        .task {
+            await syncMgr.fetchEmotionPortraits(for: p.id)
+        }
     }
 
     private var articleTitle: String {
@@ -995,4 +1032,3 @@ struct WikiArticleDetailView: View {
         }
     }
 }
-

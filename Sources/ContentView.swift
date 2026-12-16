@@ -90,151 +90,18 @@ struct ContentView: View {
 
             NavigationStack {
                 VStack(spacing: 0) {
-                    // Custom Explorer Team Badge Header
-                    HStack(spacing: 10) {
-                        Button {
-                            showTeamCustomizer = true
-                        } label: {
-                            HStack(spacing: 6) {
-                                CachedPokemonPortrait(dexID: heroDexID, fallbackSymbol: "star.fill", size: 36)
-                                CachedPokemonPortrait(dexID: partnerDexID, fallbackSymbol: "heart.fill", size: 36)
-                                VStack(alignment: .leading, spacing: 1) {
-                                    Text(teamName)
-                                        .font(.caption.bold())
-                                        .foregroundColor(t.gold)
-                                        .lineLimit(1)
-                                    Text("Tap to customize team")
-                                        .font(.system(size: 10))
-                                        .foregroundColor(t.secondaryText)
-                                }
-                            }
-                        }
-                        .buttonStyle(.plain)
-
-                        Spacer()
-
-                        Picker("Region", selection: selectedRegion) {
-                            ForEach(GameRegion.allCases) { r in
-                                Text(r.rawValue).tag(r)
-                            }
-                        }
-                        .pickerStyle(.menu)
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 4)
-                        .background(t.innerBezel.opacity(0.65))
-                        .cornerRadius(8)
-                        .overlay(RoundedRectangle(cornerRadius: 8).stroke(t.gold.opacity(0.6), lineWidth: 1))
-                        .tint(t.gold)
-                    }
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 8)
-                    .background(t.cardBackground)
-                    .overlay(Rectangle().frame(height: 1.5).foregroundColor(t.gold.opacity(0.65)), alignment: .bottom)
-
-                    // Active Screen Content
-                    Group {
-                        switch activeTab {
-                        case .rescue:
-                            RescueConverterView(
-                                region: selectedRegion.wrappedValue,
-                                onSaveCode: { title, code in
-                                    addSavedEntry(title: title, category: "A-OK Rescue", region: selectedRegion.wrappedValue, code: code)
-                                }
-                            )
-                        case .wonderMail:
-                            WonderMailGeneratorView(
-                                region: selectedRegion.wrappedValue,
-                                onSaveCode: { title, code in
-                                    addSavedEntry(title: title, category: "Wonder Mail S", region: selectedRegion.wrappedValue, code: code)
-                                }
-                            )
-                        case .wiki:
-                            PMDWikiView()
-                        case .tools:
-                            PMDToolsView(
-                                onSaveCode: { title, code in
-                                    addSavedEntry(title: title, category: "Wonder Mail S", region: selectedRegion.wrappedValue, code: code)
-                                }
-                            )
-                        case .saved:
-                            SavedHistoryView(
-                                entries: savedEntries,
-                                onUpdate: updateSavedEntries
-                            )
-                        }
-                    }
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-
-                    // Custom DS-Style Bottom Navigation Bar
-                    HStack(spacing: 4) {
-                        ForEach(MainTab.allCases) { tab in
-                            let isSelected = activeTab == tab
-                            Button {
-                                UIImpactFeedbackGenerator(style: .light).impactOccurred()
-                                withAnimation(.easeInOut(duration: 0.16)) {
-                                    activeTab = tab
-                                }
-                            } label: {
-                                VStack(spacing: 3) {
-                                    ZStack(alignment: .topTrailing) {
-                                        Image(systemName: tab.icon)
-                                            .font(.system(size: 16, weight: .bold))
-                                        if tab == .saved && !savedEntries.isEmpty {
-                                            Text("\(savedEntries.count)")
-                                                .font(.system(size: 8, weight: .heavy))
-                                                .padding(.horizontal, 4)
-                                                .background(t.gold)
-                                                .foregroundColor(.black)
-                                                .clipShape(Capsule())
-                                                .offset(x: 8, y: -4)
-                                        }
-                                    }
-                                    Text(tab.title)
-                                        .font(.system(size: 10, weight: isSelected ? .heavy : .semibold))
-                                        .lineLimit(1)
-                                }
-                                .frame(maxWidth: .infinity)
-                                .padding(.vertical, 7)
-                                .background(isSelected ? t.accent.opacity(0.22) : Color.clear)
-                                .foregroundColor(isSelected ? t.gold : t.secondaryText)
-                                .cornerRadius(10)
-                                .overlay(
-                                    RoundedRectangle(cornerRadius: 10)
-                                        .stroke(isSelected ? t.gold.opacity(0.75) : Color.clear, lineWidth: 1.2)
-                                )
-                            }
-                            .buttonStyle(.plain)
-                        }
-                    }
-                    .padding(.horizontal, 8)
-                    .padding(.top, 6)
-                    .padding(.bottom, 6)
-                    .background(t.cardBackground)
-                    .overlay(Rectangle().frame(height: 1.5).foregroundColor(t.gold.opacity(0.65)), alignment: .top)
+                    teamBadgeHeader(t: t)
+                    activeTabContent
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    bottomNavBar(t: t)
                 }
                 .background(PMDAtmosphericBackground())
                 .navigationTitle("Explorers of Sky")
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
                     ToolbarItem(placement: .topBarLeading) {
-                        Menu {
-                            ForEach(PMDAppTheme.allCases) { themeOption in
-                                Button {
-                                    themeMgr.current = themeOption
-                                } label: {
-                                    Label(themeOption.rawValue, systemImage: themeMgr.current == themeOption ? "checkmark" : themeOption.icon)
-                                }
-                            }
-                        } label: {
-                            HStack(spacing: 4) {
-                                Image(systemName: "paintpalette.fill")
-                                Text("Theme")
-                                    .font(.caption.bold())
-                            }
-                            .foregroundColor(t.gold)
-                        }
+                        themeMenuButton(t: t)
                     }
-
                     ToolbarItem(placement: .topBarTrailing) {
                         Button {
                             showTeamCustomizer = true
@@ -259,6 +126,148 @@ struct ContentView: View {
             await syncMgr.startInitialSyncIfNeeded(force: false)
         }
     }
+
+    private func themeMenuButton(t: PMDAppTheme) -> some View {
+        Menu {
+            ForEach(PMDAppTheme.allCases) { themeOption in
+                Button {
+                    themeMgr.current = themeOption
+                } label: {
+                    Label(themeOption.rawValue, systemImage: themeMgr.current == themeOption ? "checkmark" : themeOption.icon)
+                }
+            }
+        } label: {
+            HStack(spacing: 4) {
+                Image(systemName: "paintpalette.fill")
+                Text("Theme")
+                    .font(.caption.bold())
+            }
+            .foregroundColor(t.gold)
+        }
+    }
+
+    private func teamBadgeHeader(t: PMDAppTheme) -> some View {
+        HStack(spacing: 10) {
+            Button {
+                showTeamCustomizer = true
+            } label: {
+                HStack(spacing: 6) {
+                    CachedPokemonPortrait(dexID: heroDexID, fallbackSymbol: "star.fill", size: 36)
+                    CachedPokemonPortrait(dexID: partnerDexID, fallbackSymbol: "heart.fill", size: 36)
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(teamName)
+                            .font(.caption.bold())
+                            .foregroundColor(t.gold)
+                            .lineLimit(1)
+                        Text("Tap to customize team")
+                            .font(.system(size: 10))
+                            .foregroundColor(t.secondaryText)
+                    }
+                }
+            }
+            .buttonStyle(.plain)
+
+            Spacer()
+
+            Picker("Region", selection: selectedRegion) {
+                ForEach(GameRegion.allCases) { r in
+                    Text(r.rawValue).tag(r)
+                }
+            }
+            .pickerStyle(.menu)
+            .padding(.horizontal, 8)
+            .padding(.vertical, 4)
+            .background(t.innerBezel.opacity(0.65))
+            .cornerRadius(8)
+            .overlay(RoundedRectangle(cornerRadius: 8).stroke(t.gold.opacity(0.6), lineWidth: 1))
+            .tint(t.gold)
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
+        .background(t.cardBackground)
+        .overlay(Rectangle().frame(height: 1.5).foregroundColor(t.gold.opacity(0.65)), alignment: .bottom)
+    }
+
+    @ViewBuilder
+    private var activeTabContent: some View {
+        switch activeTab {
+        case .rescue:
+            RescueConverterView(
+                region: selectedRegion.wrappedValue,
+                onSaveCode: { title, code in
+                    addSavedEntry(title: title, category: "A-OK Rescue", region: selectedRegion.wrappedValue, code: code)
+                }
+            )
+        case .wonderMail:
+            WonderMailGeneratorView(
+                region: selectedRegion.wrappedValue,
+                onSaveCode: { title, code in
+                    addSavedEntry(title: title, category: "Wonder Mail S", region: selectedRegion.wrappedValue, code: code)
+                }
+            )
+        case .wiki:
+            PMDWikiView()
+        case .tools:
+            PMDToolsView(
+                onSaveCode: { title, code in
+                    addSavedEntry(title: title, category: "Wonder Mail S", region: selectedRegion.wrappedValue, code: code)
+                }
+            )
+        case .saved:
+            SavedHistoryView(
+                entries: savedEntries,
+                onUpdate: updateSavedEntries
+            )
+        }
+    }
+
+    private func bottomNavBar(t: PMDAppTheme) -> some View {
+        HStack(spacing: 4) {
+            ForEach(MainTab.allCases) { tab in
+                let isSelected = activeTab == tab
+                Button {
+                    UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                    withAnimation(.easeInOut(duration: 0.16)) {
+                        activeTab = tab
+                    }
+                } label: {
+                    VStack(spacing: 3) {
+                        ZStack(alignment: .topTrailing) {
+                            Image(systemName: tab.icon)
+                                .font(.system(size: 16, weight: .bold))
+                            if tab == .saved && !savedEntries.isEmpty {
+                                Text("\(savedEntries.count)")
+                                    .font(.system(size: 8, weight: .heavy))
+                                    .padding(.horizontal, 4)
+                                    .background(t.gold)
+                                    .foregroundColor(.black)
+                                    .clipShape(Capsule())
+                                    .offset(x: 8, y: -4)
+                            }
+                        }
+                        Text(tab.title)
+                            .font(.system(size: 10, weight: isSelected ? .heavy : .semibold))
+                            .lineLimit(1)
+                    }
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 7)
+                    .background(isSelected ? t.accent.opacity(0.22) : Color.clear)
+                    .foregroundColor(isSelected ? t.gold : t.secondaryText)
+                    .cornerRadius(10)
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 10)
+                            .stroke(isSelected ? t.gold.opacity(0.75) : Color.clear, lineWidth: 1.2)
+                    )
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(.horizontal, 8)
+        .padding(.top, 6)
+        .padding(.bottom, 6)
+        .background(t.cardBackground)
+        .overlay(Rectangle().frame(height: 1.5).foregroundColor(t.gold.opacity(0.65)), alignment: .top)
+    }
 }
 
 struct TeamBadgeCustomizerSheet: View {
@@ -267,6 +276,8 @@ struct TeamBadgeCustomizerSheet: View {
     @Binding var partnerDexID: Int
     @Environment(\.dismiss) private var dismiss
     @ObservedObject private var themeMgr = PMDThemeManager.shared
+
+    private let starterIDs = [25, 447, 403, 37, 133, 231, 300, 1, 4, 7, 152, 155, 158, 252, 255, 258, 387, 390, 393, 446, 52]
 
     var body: some View {
         let t = themeMgr.current
@@ -290,41 +301,8 @@ struct TeamBadgeCustomizerSheet: View {
                     }
                     .pmdCard()
 
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text("Select Hero Portrait")
-                            .font(.headline)
-                            .foregroundColor(t.accent)
-                        LazyVGrid(columns: [GridItem(.adaptive(minimum: 56))], spacing: 8) {
-                            ForEach(PMDWikiDatabase.starters) { s in
-                                Button {
-                                    heroDexID = s.id
-                                } label: {
-                                    CachedPokemonPortrait(dexID: s.id, fallbackSymbol: "pawprint.fill", size: 52)
-                                        .overlay(RoundedRectangle(cornerRadius: 10).stroke(heroDexID == s.id ? Color.green : Color.clear, lineWidth: 2.5))
-                                }
-                                .buttonStyle(.plain)
-                            }
-                        }
-                    }
-                    .pmdCard()
-
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text("Select Partner Portrait")
-                            .font(.headline)
-                            .foregroundColor(t.accent)
-                        LazyVGrid(columns: [GridItem(.adaptive(minimum: 56))], spacing: 8) {
-                            ForEach(PMDWikiDatabase.starters) { s in
-                                Button {
-                                    partnerDexID = s.id
-                                } label: {
-                                    CachedPokemonPortrait(dexID: s.id, fallbackSymbol: "pawprint.fill", size: 52)
-                                        .overlay(RoundedRectangle(cornerRadius: 10).stroke(partnerDexID == s.id ? Color.green : Color.clear, lineWidth: 2.5))
-                                }
-                                .buttonStyle(.plain)
-                            }
-                        }
-                    }
-                    .pmdCard()
+                    portraitGridSection(title: "Select Hero Portrait", selectedID: $heroDexID, t: t)
+                    portraitGridSection(title: "Select Partner Portrait", selectedID: $partnerDexID, t: t)
                 }
                 .padding()
             }
@@ -337,6 +315,26 @@ struct TeamBadgeCustomizerSheet: View {
                 }
             }
         }
+    }
+
+    private func portraitGridSection(title: String, selectedID: Binding<Int>, t: PMDAppTheme) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(title)
+                .font(.headline)
+                .foregroundColor(t.accent)
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 56))], spacing: 8) {
+                ForEach(starterIDs, id: \.self) { dexID in
+                    Button {
+                        selectedID.wrappedValue = dexID
+                    } label: {
+                        CachedPokemonPortrait(dexID: dexID, fallbackSymbol: "pawprint.fill", size: 52)
+                            .overlay(RoundedRectangle(cornerRadius: 10).stroke(selectedID.wrappedValue == dexID ? Color.green : Color.clear, lineWidth: 2.5))
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+        }
+        .pmdCard()
     }
 }
 
@@ -391,59 +389,59 @@ struct RescueConverterView: View {
 
     private var sosInputCard: some View {
         VStack(alignment: .leading, spacing: 10) {
-                    HStack {
-                        Text("1. SOS Mail (\(sosRawChars.count)/54)")
-                            .font(.headline)
-                            .foregroundColor(PMDTheme.accent(scheme))
-                        Spacer()
-                        Button {
-                            if let clip = UIPasteboard.general.string {
-                                sosRawChars = PMDCrypto.sanitizeScannedPassword(clip, expectedLength: 54)
-                            }
-                        } label: {
-                            Label("Paste", systemImage: "doc.on.clipboard")
-                                .font(.caption.bold())
-                        }
-                        .buttonStyle(.bordered)
-
-                        Button {
-                            showScanner = true
-                        } label: {
-                            Label("Scan 3DS", systemImage: "camera.viewfinder")
-                                .font(.caption.bold())
-                        }
-                        .buttonStyle(.borderedProminent)
+            HStack {
+                Text("1. SOS Mail (\(sosRawChars.count)/54)")
+                    .font(.headline)
+                    .foregroundColor(PMDTheme.accent(scheme))
+                Spacer()
+                Button {
+                    if let clip = UIPasteboard.general.string {
+                        sosRawChars = PMDCrypto.sanitizeScannedPassword(clip, expectedLength: 54)
                     }
-
-                    Text(formattedInputPreview)
-                        .font(.system(.body, design: .monospaced).bold())
-                        .foregroundColor(sosRawChars.isEmpty ? .secondary : PMDTheme.current.primaryText)
-                        .frame(maxWidth: .infinity, minHeight: 74, alignment: .topLeading)
-                        .padding(10)
-                        .background(PMDTheme.background(scheme))
-                        .cornerRadius(10)
-
-                    Toggle("Show 32-Key PMD Keypad", isOn: $showCustomKeypad)
+                } label: {
+                    Label("Paste", systemImage: "doc.on.clipboard")
                         .font(.caption.bold())
+                }
+                .buttonStyle(.bordered)
 
-                    if showCustomKeypad {
-                        PMDCustomKeypad(
-                            onKey: { ch in
-                                if sosRawChars.count < 54 {
-                                    let internalCh: Character = (ch == "♂") ? "#" : ((ch == "♀") ? "%" : ch)
-                                    sosRawChars.append(internalCh)
-                                }
-                            },
-                            onBackspace: {
-                                if !sosRawChars.isEmpty { sosRawChars.removeLast() }
-                            },
-                            onClear: {
-                                sosRawChars = ""
-                                aokOutput = ""
-                                errorMessage = nil
-                            }
-                        )
+                Button {
+                    showScanner = true
+                } label: {
+                    Label("Scan 3DS", systemImage: "camera.viewfinder")
+                        .font(.caption.bold())
+                }
+                .buttonStyle(.borderedProminent)
+            }
+
+            Text(formattedInputPreview)
+                .font(.system(.body, design: .monospaced).bold())
+                .foregroundColor(sosRawChars.isEmpty ? .secondary : PMDTheme.current.primaryText)
+                .frame(maxWidth: .infinity, minHeight: 74, alignment: .topLeading)
+                .padding(10)
+                .background(PMDTheme.background(scheme))
+                .cornerRadius(10)
+
+            Toggle("Show 32-Key PMD Keypad", isOn: $showCustomKeypad)
+                .font(.caption.bold())
+
+            if showCustomKeypad {
+                PMDCustomKeypad(
+                    onKey: { ch in
+                        if sosRawChars.count < 54 {
+                            let internalCh: Character = (ch == "♂") ? "#" : ((ch == "♀") ? "%" : ch)
+                            sosRawChars.append(internalCh)
+                        }
+                    },
+                    onBackspace: {
+                        if !sosRawChars.isEmpty { sosRawChars.removeLast() }
+                    },
+                    onClear: {
+                        sosRawChars = ""
+                        aokOutput = ""
+                        errorMessage = nil
                     }
+                )
+            }
         }
         .pmdCard()
     }
@@ -451,40 +449,40 @@ struct RescueConverterView: View {
     private var revivalOptionsCard: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text("2. Revival Options (\(region.rawValue))")
-                        .font(.headline)
-                        .foregroundColor(PMDTheme.accent(scheme))
+                .font(.headline)
+                .foregroundColor(PMDTheme.accent(scheme))
 
-                    NavigationLink {
-                        SearchableNamedPicker(title: "Helper Item", items: PMDGameData.items, selection: $selectedHelperItem)
-                    } label: {
-                        HStack {
-                            Text("Attach Helper Item")
-                                .foregroundColor(PMDTheme.current.primaryText)
-                            Spacer()
-                            Text(selectedHelperItem.name)
-                                .bold()
-                                .foregroundColor(PMDTheme.gold(scheme))
-                            Image(systemName: "chevron.right")
-                                .font(.caption)
-                                .foregroundColor(.secondary)
-                        }
-                        .padding(10)
-                        .background(PMDTheme.background(scheme))
-                        .cornerRadius(10)
-                    }
+            NavigationLink {
+                SearchableNamedPicker(title: "Helper Item", items: PMDGameData.items, selection: $selectedHelperItem)
+            } label: {
+                HStack {
+                    Text("Attach Helper Item")
+                        .foregroundColor(PMDTheme.current.primaryText)
+                    Spacer()
+                    Text(selectedHelperItem.name)
+                        .bold()
+                        .foregroundColor(PMDTheme.gold(scheme))
+                    Image(systemName: "chevron.right")
+                        .font(.caption)
+                        .foregroundColor(.secondary)
+                }
+                .padding(10)
+                .background(PMDTheme.background(scheme))
+                .cornerRadius(10)
+            }
 
-                    Button {
-                        convertCode()
-                    } label: {
-                        HStack {
-                            Spacer()
-                            Label("Generate A-OK Revival Mail", systemImage: "wand.and.stars")
-                                .bold()
-                            Spacer()
-                        }
-                        .padding(.vertical, 6)
-                    }
-                    .buttonStyle(.borderedProminent)
+            Button {
+                convertCode()
+            } label: {
+                HStack {
+                    Spacer()
+                    Label("Generate A-OK Revival Mail", systemImage: "wand.and.stars")
+                        .bold()
+                    Spacer()
+                }
+                .padding(.vertical, 6)
+            }
+            .buttonStyle(.borderedProminent)
         }
         .pmdCard()
     }
@@ -492,48 +490,48 @@ struct RescueConverterView: View {
     private var aokResultCard: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text("3. A-OK Mail Password")
-                            .font(.headline)
-                            .foregroundColor(PMDTheme.gold(scheme))
+                .font(.headline)
+                .foregroundColor(PMDTheme.gold(scheme))
 
-                        Text(aokOutput)
-                            .font(.system(.title3, design: .monospaced).bold())
-                            .textSelection(.enabled)
-                            .padding(12)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .background(PMDTheme.background(scheme))
-                            .cornerRadius(10)
+            Text(aokOutput)
+                .font(.system(.title3, design: .monospaced).bold())
+                .textSelection(.enabled)
+                .padding(12)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(PMDTheme.background(scheme))
+                .cornerRadius(10)
 
-                        HStack(spacing: 8) {
-                            Button {
-                                show3DSHelper = true
-                            } label: {
-                                Label("3DS Entry Mode", systemImage: "hand.tap.fill")
-                                    .font(.caption.bold())
-                                    .frame(maxWidth: .infinity)
-                            }
-                            .buttonStyle(.borderedProminent)
+            HStack(spacing: 8) {
+                Button {
+                    show3DSHelper = true
+                } label: {
+                    Label("3DS Entry Mode", systemImage: "hand.tap.fill")
+                        .font(.caption.bold())
+                        .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.borderedProminent)
 
-                            Button {
-                                UIPasteboard.general.string = aokOutput
-                                copiedBanner = true
-                                DispatchQueue.main.asyncAfter(deadline: .now() + 2) { copiedBanner = false }
-                            } label: {
-                                Label(copiedBanner ? "Copied!" : "Copy", systemImage: "doc.on.doc")
-                                    .font(.caption.bold())
-                            }
-                            .buttonStyle(.bordered)
+                Button {
+                    UIPasteboard.general.string = aokOutput
+                    copiedBanner = true
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 2) { copiedBanner = false }
+                } label: {
+                    Label(copiedBanner ? "Copied!" : "Copy", systemImage: "doc.on.doc")
+                        .font(.caption.bold())
+                }
+                .buttonStyle(.bordered)
 
-                            Button {
-                                onSaveCode("A-OK Rescue (+\(selectedHelperItem.name))", aokOutput)
-                                savedBanner = true
-                                DispatchQueue.main.asyncAfter(deadline: .now() + 2) { savedBanner = false }
-                            } label: {
-                                Label(savedBanner ? "Saved!" : "Save", systemImage: "bookmark")
-                                    .font(.caption.bold())
-                            }
-                            .buttonStyle(.bordered)
-                        }
-                    }
+                Button {
+                    onSaveCode("A-OK Rescue (+\(selectedHelperItem.name))", aokOutput)
+                    savedBanner = true
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 2) { savedBanner = false }
+                } label: {
+                    Label(savedBanner ? "Saved!" : "Save", systemImage: "bookmark")
+                        .font(.caption.bold())
+                }
+                .buttonStyle(.bordered)
+            }
+        }
         .pmdCard()
     }
 
@@ -571,150 +569,10 @@ struct WonderMailGeneratorView: View {
     var body: some View {
         ScrollView {
             VStack(spacing: 14) {
-                VStack(alignment: .leading, spacing: 8) {
-                    Text("Quick Farming Presets (1-Tap)")
-                        .font(.headline)
-                        .foregroundColor(PMDTheme.gold(scheme))
-
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(spacing: 10) {
-                            ForEach(PMDGameData.presets) { preset in
-                                Button {
-                                    applyPreset(preset)
-                                } label: {
-                                    VStack(alignment: .leading, spacing: 4) {
-                                        Label(preset.title, systemImage: preset.icon)
-                                            .font(.caption.bold())
-                                            .foregroundColor(PMDTheme.accent(scheme))
-                                        Text(preset.subtitle)
-                                            .font(.caption2)
-                                            .foregroundColor(PMDTheme.current.secondaryText)
-                                    }
-                                    .padding(10)
-                                    .background(PMDTheme.background(scheme))
-                                    .cornerRadius(10)
-                                    .overlay(
-                                        RoundedRectangle(cornerRadius: 10)
-                                            .stroke(PMDTheme.cardBorder(scheme).opacity(0.6), lineWidth: 1)
-                                    )
-                                }
-                                .buttonStyle(.plain)
-                            }
-                        }
-                    }
-                }
-                .pmdCard()
-
-                VStack(alignment: .leading, spacing: 10) {
-                    Text("Mission Parameters (\(region.rawValue))")
-                        .font(.headline)
-                        .foregroundColor(PMDTheme.accent(scheme))
-
-                    Picker("Mission Type", selection: $missionType) {
-                        ForEach(MissionType.allCases) { type in
-                            Text(type.title).tag(type)
-                        }
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-
-                    NavigationLink {
-                        SearchableDungeonPicker(dungeons: PMDGameData.dungeons, selection: $dungeon)
-                    } label: {
-                        pickerRow(label: "Dungeon", value: "\(dungeon.name) (Max B\(dungeon.maxFloor)F)")
-                    }
-                    .onChange(of: dungeon) { newDungeon in
-                        if floor > newDungeon.maxFloor { floor = newDungeon.maxFloor }
-                    }
-
-                    Stepper("Target Floor: B\(floor)F", value: $floor, in: 1...max(dungeon.maxFloor, 1))
-                        .font(.subheadline)
-
-                    NavigationLink {
-                        SearchableNamedPicker(title: "Client Pokémon", items: PMDGameData.pokemon, selection: $client)
-                    } label: {
-                        pickerRow(label: "Client", value: client.name)
-                    }
-
-                    NavigationLink {
-                        SearchableNamedPicker(title: "Target Pokémon", items: PMDGameData.pokemon, selection: $target)
-                    } label: {
-                        pickerRow(label: "Target", value: target.name)
-                    }
-
-                    Picker("Reward Type", selection: $rewardType) {
-                        ForEach(RewardType.allCases) { r in
-                            Text(r.title).tag(r)
-                        }
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-
-                    NavigationLink {
-                        SearchableNamedPicker(title: "Reward Item", items: PMDGameData.items, selection: $rewardItem)
-                    } label: {
-                        pickerRow(label: "Reward Item", value: rewardItem.name)
-                    }
-
-                    Button {
-                        generateCode()
-                    } label: {
-                        HStack {
-                            Spacer()
-                            Label("Generate Wonder Mail S", systemImage: "sparkles")
-                                .bold()
-                            Spacer()
-                        }
-                        .padding(.vertical, 6)
-                    }
-                    .buttonStyle(.borderedProminent)
-                }
-                .pmdCard()
-
+                presetsCard
+                parametersCard
                 if !generatedCode.isEmpty {
-                    VStack(alignment: .leading, spacing: 10) {
-                        Text("34-Character Wonder Mail S")
-                            .font(.headline)
-                            .foregroundColor(PMDTheme.gold(scheme))
-
-                        Text(generatedCode)
-                            .font(.system(.title3, design: .monospaced).bold())
-                            .textSelection(.enabled)
-                            .padding(12)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .background(PMDTheme.background(scheme))
-                            .cornerRadius(10)
-
-                        HStack(spacing: 8) {
-                            Button {
-                                show3DSHelper = true
-                            } label: {
-                                Label("3DS Entry Mode", systemImage: "hand.tap.fill")
-                                    .font(.caption.bold())
-                                    .frame(maxWidth: .infinity)
-                            }
-                            .buttonStyle(.borderedProminent)
-
-                            Button {
-                                UIPasteboard.general.string = generatedCode
-                                copiedBanner = true
-                                DispatchQueue.main.asyncAfter(deadline: .now() + 2) { copiedBanner = false }
-                            } label: {
-                                Label(copiedBanner ? "Copied!" : "Copy", systemImage: "doc.on.doc")
-                                    .font(.caption.bold())
-                            }
-                            .buttonStyle(.bordered)
-
-                            Button {
-                                onSaveCode("\(rewardItem.name) • \(dungeon.name) B\(floor)F", generatedCode)
-                                savedBanner = true
-                                DispatchQueue.main.asyncAfter(deadline: .now() + 2) { savedBanner = false }
-                            } label: {
-                                Label(savedBanner ? "Saved!" : "Save", systemImage: "bookmark")
-                                    .font(.caption.bold())
-                            }
-                            .buttonStyle(.bordered)
-                        }
-                    }
-                    .pmdCard()
+                    generatedCard
                 }
             }
             .padding()
@@ -722,6 +580,156 @@ struct WonderMailGeneratorView: View {
         .sheet(isPresented: $show3DSHelper) {
             StepByStep3DSEntryView(title: "3DS Wonder Mail Entry", formattedCode: generatedCode, groupSize: 5)
         }
+    }
+
+    private var presetsCard: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Quick Farming Presets (1-Tap)")
+                .font(.headline)
+                .foregroundColor(PMDTheme.gold(scheme))
+
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 10) {
+                    ForEach(PMDGameData.presets) { preset in
+                        Button {
+                            applyPreset(preset)
+                        } label: {
+                            VStack(alignment: .leading, spacing: 4) {
+                                Label(preset.title, systemImage: preset.icon)
+                                    .font(.caption.bold())
+                                    .foregroundColor(PMDTheme.accent(scheme))
+                                Text(preset.subtitle)
+                                    .font(.caption2)
+                                    .foregroundColor(PMDTheme.current.secondaryText)
+                            }
+                            .padding(10)
+                            .background(PMDTheme.background(scheme))
+                            .cornerRadius(10)
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 10)
+                                    .stroke(PMDTheme.cardBorder(scheme).opacity(0.6), lineWidth: 1)
+                            )
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+            }
+        }
+        .pmdCard()
+    }
+
+    private var parametersCard: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("Mission Parameters (\(region.rawValue))")
+                .font(.headline)
+                .foregroundColor(PMDTheme.accent(scheme))
+
+            Picker("Mission Type", selection: $missionType) {
+                ForEach(MissionType.allCases) { type in
+                    Text(type.title).tag(type)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+
+            NavigationLink {
+                SearchableDungeonPicker(dungeons: PMDGameData.dungeons, selection: $dungeon)
+            } label: {
+                pickerRow(label: "Dungeon", value: "\(dungeon.name) (Max B\(dungeon.maxFloor)F)")
+            }
+            .onChange(of: dungeon) { newDungeon in
+                if floor > newDungeon.maxFloor { floor = newDungeon.maxFloor }
+            }
+
+            Stepper("Target Floor: B\(floor)F", value: $floor, in: 1...max(dungeon.maxFloor, 1))
+                .font(.subheadline)
+
+            NavigationLink {
+                SearchableNamedPicker(title: "Client Pokémon", items: PMDGameData.pokemon, selection: $client)
+            } label: {
+                pickerRow(label: "Client", value: client.name)
+            }
+
+            NavigationLink {
+                SearchableNamedPicker(title: "Target Pokémon", items: PMDGameData.pokemon, selection: $target)
+            } label: {
+                pickerRow(label: "Target", value: target.name)
+            }
+
+            Picker("Reward Type", selection: $rewardType) {
+                ForEach(RewardType.allCases) { r in
+                    Text(r.title).tag(r)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+
+            NavigationLink {
+                SearchableNamedPicker(title: "Reward Item", items: PMDGameData.items, selection: $rewardItem)
+            } label: {
+                pickerRow(label: "Reward Item", value: rewardItem.name)
+            }
+
+            Button {
+                generateCode()
+            } label: {
+                HStack {
+                    Spacer()
+                    Label("Generate Wonder Mail S", systemImage: "sparkles")
+                        .bold()
+                    Spacer()
+                }
+                .padding(.vertical, 6)
+            }
+            .buttonStyle(.borderedProminent)
+        }
+        .pmdCard()
+    }
+
+    private var generatedCard: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("34-Character Wonder Mail S")
+                .font(.headline)
+                .foregroundColor(PMDTheme.gold(scheme))
+
+            Text(generatedCode)
+                .font(.system(.title3, design: .monospaced).bold())
+                .textSelection(.enabled)
+                .padding(12)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(PMDTheme.background(scheme))
+                .cornerRadius(10)
+
+            HStack(spacing: 8) {
+                Button {
+                    show3DSHelper = true
+                } label: {
+                    Label("3DS Entry Mode", systemImage: "hand.tap.fill")
+                        .font(.caption.bold())
+                        .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.borderedProminent)
+
+                Button {
+                    UIPasteboard.general.string = generatedCode
+                    copiedBanner = true
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 2) { copiedBanner = false }
+                } label: {
+                    Label(copiedBanner ? "Copied!" : "Copy", systemImage: "doc.on.doc")
+                        .font(.caption.bold())
+                }
+                .buttonStyle(.bordered)
+
+                Button {
+                    onSaveCode("\(rewardItem.name) • \(dungeon.name) B\(floor)F", generatedCode)
+                    savedBanner = true
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 2) { savedBanner = false }
+                } label: {
+                    Label(savedBanner ? "Saved!" : "Save", systemImage: "bookmark")
+                        .font(.caption.bold())
+                }
+                .buttonStyle(.bordered)
+            }
+        }
+        .pmdCard()
     }
 
     private func pickerRow(label: String, value: String) -> some View {
@@ -834,60 +842,7 @@ struct SavedHistoryView: View {
                     .pmdCard()
                 } else {
                     ForEach(displayedEntries) { entry in
-                        VStack(alignment: .leading, spacing: 8) {
-                            HStack {
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text(entry.title)
-                                        .font(.subheadline.bold())
-                                    Text("\(entry.category) • \(entry.region)")
-                                        .font(.caption2)
-                                        .foregroundColor(.secondary)
-                                }
-                                Spacer()
-                                Button {
-                                    toggleFavorite(entry)
-                                } label: {
-                                    Image(systemName: entry.isFavorite ? "star.fill" : "star")
-                                        .foregroundColor(PMDTheme.gold(scheme))
-                                }
-                                .buttonStyle(.plain)
-
-                                Button(role: .destructive) {
-                                    deleteEntry(entry)
-                                } label: {
-                                    Image(systemName: "trash")
-                                        .foregroundColor(.red)
-                                }
-                                .buttonStyle(.plain)
-                                .padding(.leading, 8)
-                            }
-
-                            Text(entry.code)
-                                .font(.system(.callout, design: .monospaced).bold())
-                                .padding(8)
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                                .background(PMDTheme.background(scheme))
-                                .cornerRadius(8)
-
-                            HStack {
-                                Button {
-                                    activeEntryFor3DS = entry
-                                } label: {
-                                    Label("3DS Entry Mode", systemImage: "hand.tap.fill")
-                                        .font(.caption.bold())
-                                }
-                                .buttonStyle(.borderedProminent)
-
-                                Button {
-                                    UIPasteboard.general.string = entry.code
-                                } label: {
-                                    Label("Copy", systemImage: "doc.on.doc")
-                                        .font(.caption.bold())
-                                }
-                                .buttonStyle(.bordered)
-                            }
-                        }
-                        .pmdCard()
+                        savedRowCard(entry: entry)
                     }
                 }
             }
@@ -900,6 +855,63 @@ struct SavedHistoryView: View {
                 groupSize: entry.category == "A-OK Rescue" ? 6 : 5
             )
         }
+    }
+
+    private func savedRowCard(entry: SavedCodeEntry) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(entry.title)
+                        .font(.subheadline.bold())
+                    Text("\(entry.category) • \(entry.region)")
+                        .font(.caption2)
+                        .foregroundColor(.secondary)
+                }
+                Spacer()
+                Button {
+                    toggleFavorite(entry)
+                } label: {
+                    Image(systemName: entry.isFavorite ? "star.fill" : "star")
+                        .foregroundColor(PMDTheme.gold(scheme))
+                }
+                .buttonStyle(.plain)
+
+                Button(role: .destructive) {
+                    deleteEntry(entry)
+                } label: {
+                    Image(systemName: "trash")
+                        .foregroundColor(.red)
+                }
+                .buttonStyle(.plain)
+                .padding(.leading, 8)
+            }
+
+            Text(entry.code)
+                .font(.system(.callout, design: .monospaced).bold())
+                .padding(8)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(PMDTheme.background(scheme))
+                .cornerRadius(8)
+
+            HStack {
+                Button {
+                    activeEntryFor3DS = entry
+                } label: {
+                    Label("3DS Entry Mode", systemImage: "hand.tap.fill")
+                        .font(.caption.bold())
+                }
+                .buttonStyle(.borderedProminent)
+
+                Button {
+                    UIPasteboard.general.string = entry.code
+                } label: {
+                    Label("Copy", systemImage: "doc.on.doc")
+                        .font(.caption.bold())
+                }
+                .buttonStyle(.bordered)
+            }
+        }
+        .pmdCard()
     }
 
     private func toggleFavorite(_ entry: SavedCodeEntry) {
@@ -916,4 +928,3 @@ struct SavedHistoryView: View {
         onUpdate(list)
     }
 }
-
