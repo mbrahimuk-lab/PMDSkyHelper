@@ -14,7 +14,8 @@ jobs:
 
       - name: Check Wonder Mail S and Live Link
         run: |
-          swiftc Sources/PMDCrypto.swift Sources/PMDModels.swift Sources/SkyPacket.swift Tests/main.swift -o "$RUNNER_TEMP/test-packet"
+          set -o pipefail
+          swiftc Sources/PMDCrypto.swift Sources/PMDModels.swift Sources/SkyPacket.swift Tests/main.swift -o "$RUNNER_TEMP/test-packet" 2>&1 | sed -E '/error:/s/^/::error::/'
           "$RUNNER_TEMP/test-packet"
 
       - name: Generate Time Gear App Icon & Bundled 493 Pokédex
@@ -42,7 +43,7 @@ jobs:
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGN_IDENTITY="" 2>&1 | tee "$RUNNER_TEMP/xcodebuild.log" || {
               echo "=== COMPILER ERRORS ==="
-              grep -i "error:" "$RUNNER_TEMP/xcodebuild.log" || true
+              grep -i "error:" "$RUNNER_TEMP/xcodebuild.log" | sed 's/^/::error::/' || true
               exit 1
             }
 

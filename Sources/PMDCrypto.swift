@@ -225,9 +225,13 @@ struct PMDCrypto {
             let word = Int(bytes[start/8]) | (Int(bytes[start/8+1]) << 8)
             chars[order[i]] = skyCharset[(word >> (start%8)) & 31]
         }
-        return [0,17].map { i in
-            String(chars[i..<i+5]) + " " + String(chars[i+5..<i+12]) + " " + String(chars[i+12..<i+17])
-        }.joined(separator: "\n")
+        func row(_ i: Int) -> String {
+            let left = String(chars[i..<(i+5)])
+            let middle = String(chars[(i+5)..<(i+12)])
+            let right = String(chars[(i+12)..<(i+17)])
+            return "\(left) \(middle) \(right)"
+        }
+        return row(0) + "\n" + row(17)
     }
 
     static func convertSOSToAOK(

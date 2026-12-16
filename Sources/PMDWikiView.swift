@@ -235,7 +235,7 @@ struct PMDWikiDatabase {
         encounters.flatMap { name, list in
             list.rows.compactMap { row -> String? in
                 guard row[0].split(separator: "(").first.map({ String($0).trimmingCharacters(in: .whitespaces) }) == species else { return nil }
-                return "\(name) ? \(row[1])"
+                return "\(name) • \(row[1])"
             }
         }.sorted()
     }
@@ -605,7 +605,7 @@ struct PMDWikiView: View {
                                 Text(String(format: "#%03d %@", p.id, p.name))
                                     .font(.headline)
                                 Spacer()
-                                Text(p.types.joined(separator: " / "))
+                                Text(PMDWikiDatabase.locations(p.name).isEmpty ? "Dex" : "Floors")
                                     .font(.caption2.bold())
                                     .padding(.horizontal, 7)
                                     .padding(.vertical, 3)
@@ -946,7 +946,7 @@ struct WikiArticleDetailView: View {
 
         articleSection(title: "In-Depth Item Mechanics", icon: "bag.fill", bodyText: item.fullArticle, accent: t.gold)
         if !item.howToGet.isEmpty { articleSection(title: "Where to Find / Farm", icon: "mappin.and.ellipse", bodyText: item.howToGet, accent: t.accent) }
-        Link("Item sprites ? Serebii", destination: URL(string: "https://www.serebii.net/dungeonsky/items.shtml")!)
+        Link("Item sprites · Serebii", destination: URL(string: "https://www.serebii.net/dungeonsky/items.shtml")!)
         WikiCrossLinksSection(links: item.relatedLinks, onNavigate: onNavigate)
     }
 
@@ -973,10 +973,10 @@ struct WikiArticleDetailView: View {
         articleSection(title: "Boss & Key Loot (\(d.boss))", icon: "sparkles", bodyText: "Key Loot: \(d.keyLoot)\n\nField Strategy: \(d.tips)", accent: t.accent)
         }
         if let list = PMDWikiDatabase.encounters[d.name] {
-            articleSection(title: "Wild Pok?mon by floor", icon: "stairs",
-                bodyText: list.rows.map { "\($0[0])  ?  \($0[1])" }.joined(separator: "\n"), accent: t.gold)
+            articleSection(title: "Wild Pokémon by floor", icon: "stairs",
+                bodyText: list.rows.map { "\($0[0])  •  \($0[1])" }.joined(separator: "\n"), accent: t.gold)
             if let url = URL(string: "https://www.serebii.net/dungeonsky/dungeon/" + list.file) {
-                Link("Floor data ? Serebii", destination: url)
+                Link("Floor data · Serebii", destination: url)
             }
         }
         WikiCrossLinksSection(links: d.relatedLinks, onNavigate: onNavigate)
@@ -1015,9 +1015,7 @@ struct WikiArticleDetailView: View {
                 Text(p.types.joined(separator: " / "))
                     .font(.subheadline.bold())
                     .foregroundColor(t.accent)
-                Text(p.types.joined(separator: " / "))
-                    .font(.caption.bold())
-                    .foregroundColor(t.gold)
+
             }
             Spacer()
         }
@@ -1044,11 +1042,11 @@ struct WikiArticleDetailView: View {
         let locations = PMDWikiDatabase.locations(p.name)
         if !locations.isEmpty {
             articleSection(title: "Where to find \(p.name)", icon: "map", bodyText: locations.joined(separator: "\n"), accent: t.gold)
-            WikiCrossLinksSection(links: Array(Set(locations.map { $0.components(separatedBy: " ? ")[0] })).sorted(), onNavigate: onNavigate)
+            WikiCrossLinksSection(links: Array(Set(locations.map { $0.components(separatedBy: " • ")[0] })).sorted(), onNavigate: onNavigate)
         }
 
         VStack(alignment: .leading, spacing: 10) {
-            Text("Main-series base stats ? Pok?API")
+            Text("Main-series base stats · PokéAPI")
                 .font(.headline)
                 .foregroundColor(t.accent)
             statBar(label: "HP", value: p.hp, tint: .green)
