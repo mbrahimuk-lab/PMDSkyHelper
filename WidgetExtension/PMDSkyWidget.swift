@@ -1,42 +1,150 @@
 ﻿import WidgetKit
 import SwiftUI
 
+struct PMDLoreCard: Identifiable {
+    let id: Int
+    let badge: String
+    let icon: String
+    let title: String
+    let body: String
+}
+
 struct PMDWidgetEntry: TimelineEntry {
     let date: Date
-    let teamName: String
-    let currentFloor: Int
-    let tip: String
+    let primaryCard: PMDLoreCard
+    let secondaryCard: PMDLoreCard
 }
 
 struct PMDWidgetProvider: TimelineProvider {
-    private let tips = [
-        "Vile Seed + Sleep Seed makes Primal Dialga a breeze!",
-        "Blue Gummis grant +7 IQ to Water-types (and +9 at Spinda's Café).",
-        "Carry a Secret Slab or Mystery Part to spawn Mew, Lugia & Darkrai.",
-        "Golden Mask (+24%) + Lv.90+ Leader is needed to recruit Kecleon.",
-        "Step on Wonder Tiles to cure Screech/Growl stat drops immediately."
+    static let cards: [PMDLoreCard] = [
+        // IQ Mechanics & Why It Matters
+        PMDLoreCard(
+            id: 1,
+            badge: "IQ MECHANICS",
+            icon: "brain.head.profile",
+            title: "How IQ Points & Stars Work",
+            body: "Every 100 IQ adds ½★ (max 999 IQ = Max ★). Feeding matching-type Gummis gives +7 IQ (+9 to +12 at Spinda's Café), unlocking passive AI traits."
+        ),
+        PMDLoreCard(
+            id: 2,
+            badge: "IQ BREAKPOINT",
+            icon: "map.fill",
+            title: "Map Surveyor & Stair Sensor",
+            body: "At 300–600 IQ (Groups A, B, D, G, H), your leader reveals the entire floor layout and stair direction immediately upon entering every floor."
+        ),
+        PMDLoreCard(
+            id: 3,
+            badge: "IQ BREAKPOINT",
+            icon: "shield.lefthalf.filled",
+            title: "Brick-Tough & Trap Seer",
+            body: "Brick-Tough (330 IQ, Groups E/H) grants +10 permanent Max HP. Trap Seer (350 IQ, Groups D/G) stops teammates from triggering hidden floor traps."
+        ),
+        PMDLoreCard(
+            id: 4,
+            badge: "IQ SYNERGY",
+            icon: "bolt.fill",
+            title: "Concentrator & PP Saver",
+            body: "Concentrator boosts move accuracy while lowering evasion; PP Saver gives a chance to use moves without consuming PP—vital for 99F dungeons."
+        ),
+        // Lore & Hidden Missions
+        PMDLoreCard(
+            id: 5,
+            badge: "LORE & SECRETS",
+            icon: "sparkles",
+            title: "Secret Slab & Mystery Part",
+            body: "Carrying either item in your bag causes Mew (Mystery Jungle), Celebi (Mystifying Forest), Lugia (Surrounded Sea), and Darkrai to spawn on specific floors."
+        ),
+        PMDLoreCard(
+            id: 6,
+            badge: "LORE SECRET",
+            icon: "clock.arrow.circlepath",
+            title: "The Future of Darkness",
+            body: "In Special Episode 5, Arceus spares Grovyle, Dusknoir, and Shiny Celebi after Dialga's restoration—allowing their future timeline to live on."
+        ),
+        PMDLoreCard(
+            id: 7,
+            badge: "SECRET MISSIONS",
+            icon: "envelope.badge.fill",
+            title: "The Seven Treasures",
+            body: "Challenge Letters from Spinda's Café bottles unlock 7 legendary guardians (Kyogre, Groudon, Rayquaza, Articuno, Giratina, Mewtwo, Heatran) & +15% recruit instruments."
+        ),
+        PMDLoreCard(
+            id: 8,
+            badge: "SECRET MECHANIC",
+            icon: "crown.fill",
+            title: "Recruiting Kecleon (-33.9%)",
+            body: "Kecleon has a -33.9% base recruit rate. Only a Lv. 90+ leader (+24%) holding a Golden Mask or Amber Tear (+24%) with Fast Friend (+1%) reaches 15.1% odds."
+        ),
+        PMDLoreCard(
+            id: 9,
+            badge: "COMBAT LORE",
+            icon: "flame.fill",
+            title: "PMD Type Multipliers",
+            body: "Unlike mainline Pokémon, Super Effective deals 1.4× (1.96× dual), Not Very Effective deals 0.7×, and Ghost/Ground/Electric immunities still deal 0.5× damage."
+        ),
+        PMDLoreCard(
+            id: 10,
+            badge: "CAFÉ SECRET",
+            icon: "cup.and.saucer.fill",
+            title: "Spinda's Café Jackpot Drinks",
+            body: "Blending Gummis at Spinda's Café doesn't just boost IQ—Miracle/Jackpot drinks permanently raise HP, Atk, Sp. Atk, Def, or Sp. Def and unlock hidden dungeons."
+        )
     ]
 
     func placeholder(in context: Context) -> PMDWidgetEntry {
-        PMDWidgetEntry(date: Date(), teamName: "Team Poképals", currentFloor: 1, tip: tips[0])
+        PMDWidgetEntry(date: Date(), primaryCard: Self.cards[0], secondaryCard: Self.cards[4])
     }
 
     func getSnapshot(in context: Context, completion: @escaping (PMDWidgetEntry) -> Void) {
-        completion(loadEntry())
+        completion(buildEntry(for: Date()))
     }
 
     func getTimeline(in context: Context, completion: @escaping (Timeline<PMDWidgetEntry>) -> Void) {
-        let entry = loadEntry()
-        let nextUpdate = Calendar.current.date(byAdding: .minute, value: 30, to: Date()) ?? Date().addingTimeInterval(1800)
-        completion(Timeline(entries: [entry], policy: .after(nextUpdate)))
+        var entries: [PMDWidgetEntry] = []
+        let now = Date()
+        for hourOffset in 0..<6 {
+            let entryDate = Calendar.current.date(byAdding: .minute, value: hourOffset * 30, to: now) ?? now
+            entries.append(buildEntry(for: entryDate))
+        }
+        completion(Timeline(entries: entries, policy: .atEnd))
     }
 
-    private func loadEntry() -> PMDWidgetEntry {
-        let defaults = UserDefaults(suiteName: "group.com.pmdhelper.sky") ?? .standard
-        let team = defaults.string(forKey: "teamName") ?? "Team Poképals"
-        let floor = max(defaults.integer(forKey: "pmdCurrentFloor"), 1)
-        let tip = tips[Calendar.current.component(.hour, from: Date()) % tips.count]
-        return PMDWidgetEntry(date: Date(), teamName: team, currentFloor: floor, tip: tip)
+    private func buildEntry(for date: Date) -> PMDWidgetEntry {
+        let slot = Int(date.timeIntervalSince1970 / 1800)
+        let idx1 = abs(slot) % Self.cards.count
+        let idx2 = (idx1 + 4) % Self.cards.count
+        return PMDWidgetEntry(date: date, primaryCard: Self.cards[idx1], secondaryCard: Self.cards[idx2])
+    }
+}
+
+struct PMDDialogCardView: View {
+    let card: PMDLoreCard
+    let compact: Bool
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: compact ? 4 : 6) {
+            HStack(spacing: 5) {
+                Image(systemName: card.icon)
+                    .font(.system(size: compact ? 10 : 12, weight: .bold))
+                    .foregroundColor(Color(red: 0.25, green: 0.90, blue: 0.98))
+                Text(card.badge)
+                    .font(.system(size: compact ? 9 : 10, weight: .heavy))
+                    .tracking(0.8)
+                    .foregroundColor(Color(red: 0.98, green: 0.80, blue: 0.28))
+                Spacer()
+            }
+
+            Text(card.title)
+                .font(compact ? .caption.bold() : .subheadline.bold())
+                .foregroundColor(.white)
+                .lineLimit(compact ? 2 : 1)
+
+            Text(card.body)
+                .font(compact ? .system(size: 10) : .caption2)
+                .foregroundColor(.white.opacity(0.86))
+                .lineLimit(compact ? 4 : 4)
+                .fixedSize(horizontal: false, vertical: true)
+        }
     }
 }
 
@@ -47,51 +155,42 @@ struct PMDSkyWidgetEntryView: View {
     var body: some View {
         ZStack {
             LinearGradient(
-                colors: [Color(red: 0.04, green: 0.08, blue: 0.18), Color(red: 0.08, green: 0.17, blue: 0.32)],
+                colors: [Color(red: 0.035, green: 0.07, blue: 0.16), Color(red: 0.075, green: 0.16, blue: 0.30)],
                 startPoint: .topLeading,
                 endPoint: .bottomTrailing
             )
 
-            VStack(alignment: .leading, spacing: 6) {
-                HStack {
-                    Image(systemName: "gearshape.2.fill")
-                        .foregroundColor(Color(red: 0.25, green: 0.90, blue: 0.98))
-                    Text(entry.teamName)
-                        .font(.caption.bold())
-                        .foregroundColor(Color(red: 0.98, green: 0.80, blue: 0.28))
-                        .lineLimit(1)
-                    Spacer()
-                }
-
-                HStack(alignment: .lastTextBaseline, spacing: 4) {
-                    Text("FLOOR")
-                        .font(.system(size: 9, weight: .heavy))
-                        .foregroundColor(.white.opacity(0.65))
-                    Text("B\(entry.currentFloor)F")
-                        .font(.system(size: 24, weight: .heavy, design: .monospaced))
-                        .foregroundColor(.white)
-                }
-
-                if family != .systemSmall {
-                    Text(entry.tip)
-                        .font(.caption2)
-                        .foregroundColor(.white.opacity(0.88))
-                        .lineLimit(2)
+            Group {
+                if family == .systemLarge {
+                    VStack(alignment: .leading, spacing: 10) {
+                        PMDDialogCardView(card: entry.primaryCard, compact: false)
+                        Divider().background(Color(red: 0.98, green: 0.80, blue: 0.28).opacity(0.4))
+                        PMDDialogCardView(card: entry.secondaryCard, compact: false)
+                    }
                 } else {
-                    Text("Explorers of Sky")
-                        .font(.system(size: 10, weight: .semibold))
-                        .foregroundColor(Color(red: 0.25, green: 0.90, blue: 0.98))
+                    PMDDialogCardView(card: entry.primaryCard, compact: family == .systemSmall)
                 }
             }
             .padding(12)
             .overlay(
                 RoundedRectangle(cornerRadius: 14)
-                    .stroke(Color(red: 0.98, green: 0.80, blue: 0.28).opacity(0.75), lineWidth: 1.5)
+                    .strokeBorder(
+                        LinearGradient(
+                            colors: [
+                                Color(red: 0.98, green: 0.80, blue: 0.28),
+                                Color(red: 0.25, green: 0.90, blue: 0.98),
+                                Color(red: 0.98, green: 0.80, blue: 0.28)
+                            ],
+                            startPoint: .topLeading,
+                            endPoint: .bottomTrailing
+                        ),
+                        lineWidth: 1.6
+                    )
                     .padding(4)
             )
         }
         .containerBackground(for: .widget) {
-            Color(red: 0.04, green: 0.08, blue: 0.18)
+            Color(red: 0.035, green: 0.07, blue: 0.16)
         }
     }
 }
@@ -104,8 +203,8 @@ struct PMDSkyWidget: Widget {
         StaticConfiguration(kind: kind, provider: PMDWidgetProvider()) { entry in
             PMDSkyWidgetEntryView(entry: entry)
         }
-        .configurationDisplayName("PMD Sky Companion")
-        .description("Track your live dungeon floor and daily Explorers of Sky tips.")
-        .supportedFamilies([.systemSmall, .systemMedium])
+        .configurationDisplayName("PMD Sky Lore & IQ Guide")
+        .description("Rotating Explorers of Sky IQ mechanics, hidden mission secrets, and combat lore.")
+        .supportedFamilies([.systemSmall, .systemMedium, .systemLarge])
     }
 }
