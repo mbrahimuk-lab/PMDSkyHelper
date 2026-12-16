@@ -12,69 +12,7 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Generate Time Gear App Icon
-        run: |
-          swift -e '
-          import AppKit
-          import CoreGraphics
-
-          let size = 1024
-          let colorSpace = CGColorSpaceCreateDeviceRGB()
-          let ctx = CGContext(data: nil, width: size, height: size, bitsPerComponent: 8, bytesPerRow: 0, space: colorSpace, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
-
-          // Deep Temporal Tower midnight gradient background
-          let colors = [CGColor(red: 0.05, green: 0.08, blue: 0.20, alpha: 1.0), CGColor(red: 0.11, green: 0.22, blue: 0.42, alpha: 1.0)] as CFArray
-          let grad = CGGradient(colorsSpace: colorSpace, colors: colors, locations: [0.0, 1.0])!
-          ctx.drawLinearGradient(grad, start: CGPoint(x: 0, y: 1024), end: CGPoint(x: 1024, y: 0), options: [])
-
-          let center = CGPoint(x: 512, y: 512)
-          // Outer cyan glow
-          ctx.setFillColor(CGColor(red: 0.22, green: 0.78, blue: 0.98, alpha: 0.22))
-          ctx.fillEllipse(in: CGRect(x: 162, y: 162, width: 700, height: 700))
-
-          // Gear teeth (12 teeth)
-          ctx.setFillColor(CGColor(red: 0.25, green: 0.85, blue: 1.0, alpha: 1.0))
-          for i in 0..<12 {
-              let angle = CGFloat(i) * (.pi / 6.0)
-              ctx.saveGState()
-              ctx.translateBy(x: center.x, y: center.y)
-              ctx.rotate(by: angle)
-              let tooth = CGRect(x: -36, y: 255, width: 72, height: 85)
-              ctx.fill(tooth)
-              ctx.restoreGState()
-          }
-
-          // Outer ring
-          ctx.fillEllipse(in: CGRect(x: 232, y: 232, width: 560, height: 560))
-
-          // Cutout inner dark ring
-          ctx.setFillColor(CGColor(red: 0.07, green: 0.13, blue: 0.28, alpha: 1.0))
-          ctx.fillEllipse(in: CGRect(x: 312, y: 312, width: 400, height: 400))
-
-          // 6 spokes
-          ctx.setFillColor(CGColor(red: 0.25, green: 0.85, blue: 1.0, alpha: 1.0))
-          for i in 0..<6 {
-              let angle = CGFloat(i) * (.pi / 3.0)
-              ctx.saveGState()
-              ctx.translateBy(x: center.x, y: center.y)
-              ctx.rotate(by: angle)
-              ctx.fill(CGRect(x: -22, y: -210, width: 44, height: 420))
-              ctx.restoreGState()
-          }
-
-          // Gold center hub
-          ctx.setFillColor(CGColor(red: 0.96, green: 0.78, blue: 0.22, alpha: 1.0))
-          ctx.fillEllipse(in: CGRect(x: 422, y: 422, width: 180, height: 180))
-          ctx.setFillColor(CGColor(red: 0.07, green: 0.13, blue: 0.28, alpha: 1.0))
-          ctx.fillEllipse(in: CGRect(x: 472, y: 472, width: 80, height: 80))
-
-          let image = ctx.makeImage()!
-          let rep = NSBitmapImageRep(cgImage: image)
-          let pngData = rep.representation(using: .png, properties: [:])!
-          try pngData.write(to: URL(fileURLWithPath: "Assets.xcassets/AppIcon.appiconset/AppIcon-1024.png"))
-          '
-
-                  - name: Synthesize Jukebox Tracks to AAC M4A
+      - name: Synthesize Jukebox Tracks to AAC M4A
         run: |
           mkdir -p Sounds
           python3 -m pip install --quiet skytemple-dse
@@ -120,36 +58,29 @@ jobs:
         run: brew install xcodegen
 
       - name: Generate Xcode Project
-        run: |
-          mkdir -p Sounds
-          xcodegen generate
+        run: xcodegen generate
 
       - name: Build Unsigned Archive
         run: |
-          xcodebuild -project PMDSkyHelper.xcodeproj \
+          xcodebuild clean archive \
+            -project PMDSkyHelper.xcodeproj \
             -scheme PMDSkyHelper \
             -configuration Release \
-            -sdk iphoneos \
-            -destination "generic/platform=iOS" \
-            -archivePath $RUNNER_TEMP/PMDSkyHelper.xcarchive \
-            CODE_SIGN_IDENTITY="" \
-            CODE_SIGNING_REQUIRED=NO \
+            -destination 'generic/platform=iOS' \
+            -archivePath "$RUNNER_TEMP/PMDSkyHelper.xcarchive" \
             CODE_SIGNING_ALLOWED=NO \
-            archive
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY=""
 
       - name: Package Unsigned IPA
         run: |
-          mkdir -p $RUNNER_TEMP/Payload
-          cp -r $RUNNER_TEMP/PMDSkyHelper.xcarchive/Products/Applications/PMDSkyHelper.app $RUNNER_TEMP/Payload/
-          cd $RUNNER_TEMP
-          zip -r PMDSkyHelper-unsigned.ipa Payload
+          mkdir -p "$RUNNER_TEMP/Payload"
+          cp -r "$RUNNER_TEMP/PMDSkyHelper.xcarchive/Products/Applications/PMDSkyHelper.app" "$RUNNER_TEMP/Payload/"
+          cd "$RUNNER_TEMP"
+          zip -qry PMDSkyHelper-unsigned.ipa Payload
 
-      - name: Upload IPA Artifact
+      - name: Upload Unsigned IPA Artifact
         uses: actions/upload-artifact@v4
         with:
           name: PMDSkyHelper-unsigned-ipa
           path: ${{ runner.temp }}/PMDSkyHelper-unsigned.ipa
-
-
-
-
