@@ -5,14 +5,14 @@ import UIKit
 final class OfflineWikiSyncManager: ObservableObject {
     static let shared = OfflineWikiSyncManager()
 
-    @AppStorage("pmdWikiCacheComplete_v2") var isCacheComplete: Bool = false
+    @AppStorage("pmdWikiCacheComplete_v21") var isCacheComplete: Bool = false
     @Published var isSyncing: Bool = false
     @Published var progress: Double = 0.0
     @Published var statusText: String = "Preparing Explorers of Sky Archive..."
     @Published var completedCount: Int = 0
     @Published var totalCount: Int = 0
 
-    private let cacheFolderName = "PMDWikiCacheV2"
+    private let cacheFolderName = "PMDWikiCacheV21"
 
     var cacheDirectoryURL: URL {
         let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first!
@@ -23,16 +23,16 @@ final class OfflineWikiSyncManager: ObservableObject {
         return dir
     }
 
-    func localPortraitURL(for dexID: Int) -> URL {
-        cacheDirectoryURL.appendingPathComponent(String(format: "portrait_%04d.png", dexID))
+    func localPortraitURL(for dexID: Int, emotion: String = "Normal") -> URL {
+        cacheDirectoryURL.appendingPathComponent(String(format: "portrait_%04d_%@.png", dexID, emotion))
     }
 
     func localItemSpriteURL(for spriteKey: String) -> URL {
         cacheDirectoryURL.appendingPathComponent("item_\(spriteKey).png")
     }
 
-    func cachedPortrait(for dexID: Int) -> UIImage? {
-        let url = localPortraitURL(for: dexID)
+    func cachedPortrait(for dexID: Int, emotion: String = "Normal") -> UIImage? {
+        let url = localPortraitURL(for: dexID, emotion: emotion)
         guard FileManager.default.fileExists(atPath: url.path),
               let data = try? Data(contentsOf: url) else { return nil }
         return UIImage(data: data)
@@ -43,6 +43,22 @@ final class OfflineWikiSyncManager: ObservableObject {
         guard FileManager.default.fileExists(atPath: url.path),
               let data = try? Data(contentsOf: url) else { return nil }
         return UIImage(data: data)
+    }
+
+    func fetchEmotionPortraits(for dexID: Int) async {
+        let emotions = ["Happy", "Determined", "Surprised", "Pain"]
+        let padded = String(format: "%04d", dexID)
+        for emo in emotions {
+            let dest = localPortraitURL(for: dexID, emotion: emo)
+            if FileManager.default.fileExists(atPath: dest.path) { continue }
+            if let url = URL(string: "https://raw.githubusercontent.com/PMDCollab/SpriteCollab/master/portrait/\(padded)/\(emo).png"),
+               let (data, resp) = try? await URLSession.shared.data(from: url),
+               let http = resp as? HTTPURLResponse, (200...299).contains(http.statusCode),
+               UIImage(data: data) != nil {
+                try? data.write(to: dest, options: .atomic)
+            }
+        }
+        objectWillChange.send()
     }
 
     func startInitialSyncIfNeeded(force: Bool = false) async {
@@ -61,7 +77,6 @@ final class OfflineWikiSyncManager: ObservableObject {
         config.httpMaximumConnectionsPerHost = 12
         let session = URLSession(configuration: config)
 
-        // 1. Download item sprites from PokeAPI sprites repo
         for (key, slug) in itemSprites {
             let dest = localItemSpriteURL(for: key)
             if !FileManager.default.fileExists(atPath: dest.path) || force {
@@ -77,7 +92,6 @@ final class OfflineWikiSyncManager: ObservableObject {
             statusText = "Caching item sprite: \(key) (\(completedCount)/\(totalCount))"
         }
 
-        // 2. Download 493 PMDCollab portraits in batches of 16 for fast concurrent caching
         let batchSize = 16
         for startIdx in stride(from: 0, to: dexIDs.count, by: batchSize) {
             let endIdx = min(startIdx + batchSize, dexIDs.count)
@@ -85,7 +99,7 @@ final class OfflineWikiSyncManager: ObservableObject {
 
             await withTaskGroup(of: Void.self) { group in
                 for dexID in batch {
-                    let dest = localPortraitURL(for: dexID)
+                    let dest = localPortraitURL(for: dexID, emotion: "Normal")
                     if FileManager.default.fileExists(atPath: dest.path) && !force { continue }
                     group.addTask {
                         let padded = String(format: "%04d", dexID)
@@ -113,6 +127,7 @@ final class OfflineWikiSyncManager: ObservableObject {
 
 struct CachedPokemonPortrait: View {
     let dexID: Int
+    var emotion: String = "Normal"
     let fallbackSymbol: String
     var size: CGFloat = 52
 
@@ -122,7 +137,7 @@ struct CachedPokemonPortrait: View {
     var body: some View {
         let t = themeMgr.current
         Group {
-            if let uiImg = syncMgr.cachedPortrait(for: dexID) {
+            if let uiImg = syncMgr.cachedPortrait(for: dexID, emotion: emotion) ?? syncMgr.cachedPortrait(for: dexID, emotion: "Normal") {
                 Image(uiImage: uiImg)
                     .interpolation(.none)
                     .resizable()
@@ -164,7 +179,6 @@ struct CachedItemSpriteView: View {
                     .scaledToFit()
                     .padding(4)
             } else {
-                // Crisp PMD-style emblem fallback if offline during initial sync
                 ZStack {
                     Circle().fill(tintColor.opacity(0.22))
                     Image(systemName: PMDWikiDatabase.fallbackIcon(for: spriteKey))
