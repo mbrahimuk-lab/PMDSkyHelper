@@ -3,8 +3,9 @@
 enum WikiCategory: String, CaseIterable, Identifiable {
     case pokedex = "Pokédex (493)"
     case heroQuiz = "Hero Quiz"
-    case items = "Items & TMs"
-    case dungeons = "Dungeons"
+    case items = "Items & Exclusives"
+    case moves = "Moves & Links"
+    case dungeons = "Dungeons (80+)"
     case roadmap = "Story & Episodes"
     case mechanics = "Types, Traps & IQ"
 
@@ -15,6 +16,7 @@ enum WikiCategory: String, CaseIterable, Identifiable {
         case .pokedex:   return "square.grid.2x2.fill"
         case .heroQuiz:  return "sparkles"
         case .items:     return "bag.fill"
+        case .moves:     return "bolt.fill"
         case .dungeons:  return "map.fill"
         case .roadmap:   return "flag.checkered"
         case .mechanics: return "shield.lefthalf.filled"
@@ -62,6 +64,7 @@ struct WikiDungeonEntry: Identifiable, Codable {
     let name: String
     let arc: String
     let floors: String
+    let rules: String
     let boss: String
     let keyLoot: String
     let tips: String
@@ -84,6 +87,14 @@ struct WikiItemEntry: Identifiable, Codable {
     let buyPrice: String
     let effect: String
     let howToGet: String
+}
+
+struct WikiMoveComboEntry: Identifiable, Codable {
+    let id: String
+    let name: String
+    let category: String
+    let users: String
+    let effect: String
 }
 
 struct WikiRoadmapStep: Identifiable, Codable {
@@ -147,9 +158,10 @@ struct PMDWikiDatabase {
         ("blue_gummi", "passho-berry"), ("grass_gummi", "rindo-berry"), ("yellow_gummi", "wacan-berry"),
         ("sky_gummi", "coba-berry"), ("royal_gummi", "haban-berry"), ("friend_bow", "destiny-knot"),
         ("golden_mask", "amulet-coin"), ("xray_specs", "wide-lens"), ("mobile_scarf", "choice-scarf"),
-        ("tight_belt", "black-belt"), ("space_globe", "adamant-orb"), ("secret_slab", "odd-keystone"),
-        ("escape_orb", "smoke-ball"), ("luminous_orb", "light-ball"), ("foe_hold_orb", "iron-ball"),
-        ("trawl_orb", "magnet"), ("tm_blizzard", "tm-ice"), ("tm_discharge", "tm-electric"),
+        ("tight_belt", "black-belt"), ("pass_scarf", "silk-scarf"), ("pierce_band", "razor-claw"),
+        ("space_globe", "adamant-orb"), ("secret_slab", "odd-keystone"), ("escape_orb", "smoke-ball"),
+        ("luminous_orb", "light-ball"), ("foe_hold_orb", "iron-ball"), ("trawl_orb", "magnet"),
+        ("cleanse_orb", "cleanse-tag"), ("tm_blizzard", "tm-ice"), ("tm_discharge", "tm-electric"),
         ("tm_heatwave", "tm-fire"), ("link_cable", "dubious-disc"), ("sun_ribbon", "sun-stone"),
         ("lunar_ribbon", "moon-stone"), ("gracidea", "gracidea")
     ]
@@ -160,9 +172,18 @@ struct PMDWikiDatabase {
         if key.contains("berry") { return "drop.circle.fill" }
         if key.contains("gummi") { return "hexagon.fill" }
         if key.contains("orb") { return "circle.hexagongrid.fill" }
-        if key.contains("bow") || key.contains("scarf") || key.contains("ribbon") { return "gift.fill" }
+        if key.contains("bow") || key.contains("scarf") || key.contains("ribbon") || key.contains("band") { return "gift.fill" }
         return "sparkles"
     }
+
+    static let moveCombos: [WikiMoveComboEntry] = [
+        WikiMoveComboEntry(id: "m1", name: "Discharge / Blizzard / Heat Wave", category: "Full-Room Clearers", users: "Pikachu, Shinx, Squirtle, Piplup, Vulpix, Charmander", effect: "Hits every enemy in the entire room at once—mandatory for Monster Houses and the Guildmaster battle."),
+        WikiMoveComboEntry(id: "m2", name: "Agility + Bullet Seed / Fury Swipes", category: "Linked Boss Shredder", users: "Treecko, Pikachu, Chimchar, Skitty", effect: "Link Agility first to double/triple your team's action speed, then fire 2–5 hit attacks before the boss moves."),
+        WikiMoveComboEntry(id: "m3", name: "Smokescreen + Lava Plume / Flamethrower", category: "Boss Lockdown Link", users: "Cyndaquil, Charmander", effect: "Smokescreen inflicts Whiffer status (0% accuracy on enemy attacks) while Lava Plume hits all adjacent tiles."),
+        WikiMoveComboEntry(id: "m4", name: "Imprison + Flamethrower", category: "Exclusive Sky Control", users: "Vulpix, Ninetales", effect: "Imprison inflicts Paused status, preventing bosses like Primal Dialga or Darkrai from using any moves or items."),
+        WikiMoveComboEntry(id: "m5", name: "Lock-On + Sheer Cold / Horn Drill", category: "1-Hit KO Link", users: "Articuno, Lapras, Smeargle", effect: "Lock-On guarantees the linked OHKO move hits any non-Sturdy enemy regardless of level or HP."),
+        WikiMoveComboEntry(id: "m6", name: "Roost / Synthesis / Moonlight", category: "Dungeon Sustain", users: "Chikorita, Turtwig, Shaymin, Zapdos", effect: "Restores 50%+ HP without burning Reviver Seeds or Oran Berries on 50F–99F endurance climbs.")
+    ]
 
     static let items: [WikiItemEntry] = [
         WikiItemEntry(id: "i1", name: "Reviver Seed", spriteKey: "reviver_seed", category: "Seeds", buyPrice: "800 Poké", effect: "Automatically revives a fainted teammate with full HP, PP, and cured status.", howToGet: "Kecleon Shops, Dojo, Wonder Mail S"),
@@ -181,13 +202,15 @@ struct PMDWikiDatabase {
         WikiItemEntry(id: "i14", name: "Secret Slab & Mystery Part", spriteKey: "secret_slab", category: "Legend Unlocks", buyPrice: "4,000 Poké", effect: "Keep in Treasure Bag to spawn Mew, Celebi, Lugia, Ho-Oh, Latias, Latios, Darkrai, and Deoxys.", howToGet: "Challenge Letter Missions or Wonder Mail S"),
         WikiItemEntry(id: "i15", name: "X-Ray Specs", spriteKey: "xray_specs", category: "Held Gear", buyPrice: "4,500 Poké", effect: "Reveals all enemy and item locations across the entire floor map.", howToGet: "Kecleon Shops, Treasure Boxes"),
         WikiItemEntry(id: "i16", name: "Mobile Scarf", spriteKey: "mobile_scarf", category: "Held Gear", buyPrice: "5,000 Poké", effect: "Lets the holder walk through walls, water, and lava (drains Belly faster).", howToGet: "Kecleon Shops, Post-Game Dungeons"),
-        WikiItemEntry(id: "i17", name: "Tight Belt", spriteKey: "tight_belt", category: "Held Gear", buyPrice: "4,000 Poké", effect: "Prevents Belly from dropping while walking (except when passing through walls).", howToGet: "Zero Isle, Treasure Boxes"),
-        WikiItemEntry(id: "i18", name: "Space Globe (3★ Exclusive)", spriteKey: "space_globe", category: "Exclusive 1★–3★", buyPrice: "Trade Only", effect: "Doubles the damage of ALL moves used by the holder regardless of Pokémon species.", howToGet: "Destiny Tower 99F or Spinda's Café Swap"),
-        WikiItemEntry(id: "i19", name: "Escape, Luminous & Trawl Orbs", spriteKey: "trawl_orb", category: "Orbs", buyPrice: "150–300 Poké", effect: "Escape exits safely; Luminous reveals the floor; Trawl pulls all floor items (including Kecleon Shop items—watch out!) to you.", howToGet: "Kecleon Shops, Dungeons"),
-        WikiItemEntry(id: "i20", name: "Foe-Hold & Foe-Seal Orbs", spriteKey: "foe_hold_orb", category: "Orbs", buyPrice: "300 Poké", effect: "Petrifies all enemies in the room—completely neutralizes Monster Houses.", howToGet: "Kecleon Shops, Dungeons"),
-        WikiItemEntry(id: "i21", name: "TM Blizzard / Discharge / Heat Wave", spriteKey: "tm_blizzard", category: "Room-Clear TMs", buyPrice: "6,500 Poké", effect: "Full-room attacks that hit every enemy on screen simultaneously—essential for Monster Houses and Guildmaster fights.", howToGet: "Kecleon Shops, Treasure Boxes"),
-        WikiItemEntry(id: "i22", name: "Link Cable, Sun & Lunar Ribbon", spriteKey: "link_cable", category: "Evolution", buyPrice: "3,000 Poké", effect: "Trigger trade/happiness evolutions at Luminous Spring (e.g., Riolu → Lucario with Sun Ribbon + 2★ IQ).", howToGet: "Kecleon Shops, Post-Game Dungeons"),
-        WikiItemEntry(id: "i23", name: "Gracidea", spriteKey: "gracidea", category: "Special", buyPrice: "Key Item", effect: "Transforms Shaymin into Sky Forme inside dungeons (Grass/Flying type with Serene Grace).", howToGet: "Sky Peak Summit / Shaymin Village")
+        WikiItemEntry(id: "i17", name: "Pass Scarf & Pierce Band", spriteKey: "pass_scarf", category: "Held Gear", buyPrice: "5,000 Poké", effect: "Pass Scarf deflects direct attacks onto an adjacent enemy; Pierce Band makes thrown items pierce walls/enemies infinitely.", howToGet: "Zero Isle, Treasure Boxes"),
+        WikiItemEntry(id: "i18", name: "Tight Belt", spriteKey: "tight_belt", category: "Held Gear", buyPrice: "4,000 Poké", effect: "Prevents Belly from dropping while walking (except when passing through walls).", howToGet: "Zero Isle, Treasure Boxes"),
+        WikiItemEntry(id: "i19", name: "Space Globe (3★ Exclusive)", spriteKey: "space_globe", category: "Exclusive 1★–3★", buyPrice: "Trade Only", effect: "Doubles the damage of ALL moves used by the holder regardless of Pokémon species.", howToGet: "Destiny Tower 99F or Spinda's Café Swap"),
+        WikiItemEntry(id: "i20", name: "Aura Bow / Riolu & Starter Exclusives", spriteKey: "friend_bow", category: "Exclusive 1★–3★", buyPrice: "Cradily Swap", effect: "2★/3★ starter items (e.g., Aura Bow, Voltage Torc, Solar Sash) boost stats and grant immunity to status or weather.", howToGet: "Spinda's Café Cradily Swap Shop"),
+        WikiItemEntry(id: "i21", name: "Escape, Luminous & Trawl Orbs", spriteKey: "trawl_orb", category: "Orbs", buyPrice: "150–300 Poké", effect: "Escape exits safely; Luminous reveals the floor; Trawl pulls all floor items (including Kecleon Shop items!) to you.", howToGet: "Kecleon Shops, Dungeons"),
+        WikiItemEntry(id: "i22", name: "Foe-Hold & Cleanse Orbs", spriteKey: "cleanse_orb", category: "Orbs", buyPrice: "300 Poké", effect: "Foe-Hold petrifies all enemies in the room; Cleanse unsticks all Sticky-Trapped items in your bag.", howToGet: "Kecleon Shops, Dungeons"),
+        WikiItemEntry(id: "i23", name: "TM Blizzard / Discharge / Heat Wave", spriteKey: "tm_blizzard", category: "Room-Clear TMs", buyPrice: "6,500 Poké", effect: "Full-room attacks that hit every enemy on screen simultaneously.", howToGet: "Kecleon Shops, Treasure Boxes"),
+        WikiItemEntry(id: "i24", name: "Link Cable, Sun & Lunar Ribbon", spriteKey: "link_cable", category: "Evolution", buyPrice: "3,000 Poké", effect: "Trigger trade/happiness evolutions at Luminous Spring.", howToGet: "Kecleon Shops, Post-Game Dungeons"),
+        WikiItemEntry(id: "i25", name: "Gracidea", spriteKey: "gracidea", category: "Special", buyPrice: "Key Item", effect: "Transforms Shaymin into Sky Forme inside dungeons (Grass/Flying type with Serene Grace).", howToGet: "Sky Peak Summit / Shaymin Village")
     ]
 
     static let starters: [WikiStarterEntry] = [
@@ -215,18 +238,19 @@ struct PMDWikiDatabase {
     ]
 
     static let dungeons: [WikiDungeonEntry] = [
-        WikiDungeonEntry(id: "d1", name: "Beach Cave", arc: "Main Story (Ch. 1)", floors: "B1F–B4F + Pit", boss: "Koffing & Zubat", keyLoot: "Relic Fragment (Story)", tips: "Bring an Oran Berry; Koffing uses Poison Gas."),
-        WikiDungeonEntry(id: "d2", name: "Apple Woods", arc: "Main Story (Ch. 6)", floors: "1F–12F", boss: "None (Event)", keyLoot: "Perfect Apples, Gummis", tips: "Great early dungeon to farm Apples and Bug/Grass Gummis."),
-        WikiDungeonEntry(id: "d3", name: "Steam Cave", arc: "Main Story (Ch. 10)", floors: "1F–8F + Upper 7F", boss: "Groudon (Illusion)", keyLoot: "Red/Fire Gummis", tips: "Water and Grass moves hit Groudon hard; bring Pecha Berries."),
-        WikiDungeonEntry(id: "d4", name: "Crystal Crossing", arc: "Main Story (Ch. 13)", floors: "B1F–B13F", boss: "Grovyle", keyLoot: "Joy Seeds, TMs", tips: "Grovyle is fast; use Sleep Seeds or X-Eye Seeds immediately."),
-        WikiDungeonEntry(id: "d5", name: "Treeshroud Forest", arc: "Main Story (Ch. 16)", floors: "1F–20F", boss: "None", keyLoot: "High EXP, Gummis", tips: "Time is stopped here—no natural HP regen on early floors, pack Oran Berries."),
-        WikiDungeonEntry(id: "d6", name: "Temporal Tower", arc: "Main Story Finale (Ch. 19)", floors: "1F–13F + Spire 10F", boss: "Primal Dialga", keyLoot: "Time Gears", tips: "Watch out for Porygon-Z's Discharge in Monster Houses! Bring Reviver Seeds & Vile/Violent Seeds."),
-        WikiDungeonEntry(id: "d7", name: "Mystifying Forest", arc: "Post-Game (Graduation)", floors: "1F–13F + Clearing", boss: "Wigglytuff & Guild", keyLoot: "Secret Rank Unlock", tips: "Wigglytuff has huge HP and DoubleSlap; use AoE or status seeds."),
-        WikiDungeonEntry(id: "d8", name: "Aegis Cave", arc: "Post-Game (Team Charm)", floors: "Ice / Rock / Steel / Pit", boss: "Regigigas, Hitmonlee, Bronzong", keyLoot: "Unown Stones (I, C, E, R, O, K, S, T, L)", tips: "Farm Unown Stones spelling ICE, ROCK, and STEEL before entering each seal."),
-        WikiDungeonEntry(id: "d9", name: "Dark Crater", arc: "Post-Game Finale", floors: "B1F–B15F + Deep B14F", boss: "Darkrai & Rhyperior Crew", keyLoot: "Fire/Dark Gummis", tips: "Cresselia is forced into your party—give her a Joy Ribbon/Defensive Scarf & Reviver Seeds."),
-        WikiDungeonEntry(id: "d10", name: "Sky Peak", arc: "Special / Post-Game", floors: "1st–9th Station + Summit", boss: "Grimer & Muk Mob", keyLoot: "Sky Gifts, Gracidea", tips: "Unlock Shaymin recruitment and Gracidea Flower (Sky Forme) at the summit."),
-        WikiDungeonEntry(id: "d11", name: "Seven Treasures Dungeons", arc: "Post-Game Legends", floors: "19F–49F", boss: "Kyogre, Groudon, Rayquaza, Articuno, Giratina, Mewtwo, Heatran", keyLoot: "7 Treasure Instruments (+Recruit Boost)", tips: "Unlocked via Challenge Letter Wonder Mail S or Café Bottle missions."),
-        WikiDungeonEntry(id: "d12", name: "Zero Isle South & Destiny Tower", arc: "Ultimate Challenge", floors: "B1F–B99F / 1F–99F", boss: "None (Reach Top/Bottom)", keyLoot: "Space Globe, Pass Scarf, Golden Mask", tips: "Resets level to 1 with no items/money allowed. Drifblim, Smoochum, and Rotom excel here.")
+        WikiDungeonEntry(id: "d1", name: "Beach Cave", arc: "Main Story (Ch. 1)", floors: "B1F–B4F + Pit", rules: "Standard", boss: "Koffing & Zubat", keyLoot: "Relic Fragment (Story)", tips: "Bring an Oran Berry; Koffing uses Poison Gas."),
+        WikiDungeonEntry(id: "d2", name: "Apple Woods", arc: "Main Story (Ch. 6)", floors: "1F–12F", rules: "Standard", boss: "None (Event)", keyLoot: "Perfect Apples, Gummis", tips: "Great early dungeon to farm Apples and Bug/Grass Gummis."),
+        WikiDungeonEntry(id: "d3", name: "Steam Cave", arc: "Main Story (Ch. 10)", floors: "1F–8F + Upper 7F", rules: "Standard", boss: "Groudon (Illusion)", keyLoot: "Red/Fire Gummis", tips: "Water and Grass moves hit Groudon hard; bring Pecha Berries."),
+        WikiDungeonEntry(id: "d4", name: "Crystal Crossing", arc: "Main Story (Ch. 13)", floors: "B1F–B13F", rules: "Standard", boss: "Grovyle", keyLoot: "Joy Seeds, TMs", tips: "Grovyle is fast; use Sleep Seeds or X-Eye Seeds immediately."),
+        WikiDungeonEntry(id: "d5", name: "Treeshroud Forest", arc: "Main Story (Ch. 16)", floors: "1F–20F", rules: "Time Stopped", boss: "None", keyLoot: "High EXP, Gummis", tips: "Time is stopped here—no natural HP regen on early floors, pack Oran Berries."),
+        WikiDungeonEntry(id: "d6", name: "Temporal Tower", arc: "Main Story Finale (Ch. 19)", floors: "1F–13F + Spire 10F", rules: "No Rescue on 1st Clear", boss: "Primal Dialga", keyLoot: "Time Gears", tips: "Watch out for Porygon-Z's Discharge in Monster Houses! Bring Reviver Seeds & Vile/Violent Seeds."),
+        WikiDungeonEntry(id: "d7", name: "Mystifying Forest", arc: "Post-Game (Graduation)", floors: "1F–13F + Clearing", rules: "Standard", boss: "Wigglytuff & Guild", keyLoot: "Secret Rank Unlock", tips: "Wigglytuff has huge HP and DoubleSlap; use AoE or status seeds."),
+        WikiDungeonEntry(id: "d8", name: "Aegis Cave", arc: "Post-Game (Team Charm)", floors: "Ice / Rock / Steel / Pit", rules: "Unown Stone Seals", boss: "Regigigas, Hitmonlee, Bronzong", keyLoot: "Unown Stones (I, C, E, R, O, K, S, T, L)", tips: "Farm Unown Stones spelling ICE, ROCK, and STEEL before entering each seal."),
+        WikiDungeonEntry(id: "d9", name: "Dark Crater", arc: "Post-Game Finale", floors: "B1F–B15F + Deep B14F", rules: "Cresselia Mandatory", boss: "Darkrai & Rhyperior Crew", keyLoot: "Fire/Dark Gummis", tips: "Cresselia is forced into your party—give her a Joy Ribbon/Defensive Scarf & Reviver Seeds."),
+        WikiDungeonEntry(id: "d10", name: "Sky Peak", arc: "Special / Post-Game", floors: "1st–9th Station + Summit", rules: "Checkpoint Stations", boss: "Grimer & Muk Mob", keyLoot: "Sky Gifts, Gracidea", tips: "Unlock Shaymin recruitment and Gracidea Flower (Sky Forme) at the summit."),
+        WikiDungeonEntry(id: "d11", name: "Seven Treasures Dungeons", arc: "Post-Game Legends", floors: "19F–49F", rules: "Secret Rank", boss: "Kyogre, Groudon, Rayquaza, Articuno, Giratina, Mewtwo, Heatran", keyLoot: "7 Treasure Instruments (+Recruit Boost)", tips: "Unlocked via Challenge Letter Wonder Mail S or Café Bottle missions."),
+        WikiDungeonEntry(id: "d12", name: "Zero Isle North / East / West", arc: "Ultimate Challenge", floors: "40F–75F", rules: "No EXP / Lv.1 / No Items", boss: "None", keyLoot: "Golden Mask (North B75F), Amber Tear (West B40F)", tips: "North allows items/level but disables EXP; West/East reset your level to 1."),
+        WikiDungeonEntry(id: "d13", name: "Zero Isle South & Destiny Tower", arc: "Ultimate Challenge", floors: "B1F–B99F / 1F–99F", rules: "Lv. 1 • 0 Items • 0 Poké • Solo", boss: "None (Reach Top/Bottom)", keyLoot: "Space Globe (Destiny 99F), Pass Scarf", tips: "Hardest dungeons in PMD2. Drifblim (Unburden + Ominous Wind), Smoochum, and Rotom excel here.")
     ]
 
     static let bosses: [WikiBossEntry] = [
@@ -326,7 +350,7 @@ struct PMDWikiView: View {
                                 .background(selectedCategory == cat ? t.accent : t.cardBackground)
                                 .foregroundColor(selectedCategory == cat ? (t.isLight ? .white : .black) : t.primaryText)
                                 .cornerRadius(20)
-                                .overlay(RoundedRectangle(cornerRadius: 20).stroke(t.cardBorder, lineWidth: 1))
+                                .overlay(RoundedRectangle(cornerRadius: 20).stroke(t.gold.opacity(0.7), lineWidth: 1.2))
                         }
                         .buttonStyle(.plain)
                     }
@@ -358,7 +382,7 @@ struct PMDWikiView: View {
             .padding(10)
             .background(t.cardBackground)
             .cornerRadius(12)
-            .overlay(RoundedRectangle(cornerRadius: 12).stroke(t.cardBorder, lineWidth: 1))
+            .overlay(RoundedRectangle(cornerRadius: 12).stroke(t.cardBorder.opacity(0.6), lineWidth: 1))
             .padding(.horizontal)
 
             if selectedCategory == .pokedex {
@@ -429,7 +453,7 @@ struct PMDWikiView: View {
                                         .padding(.horizontal, 6)
                                         .background(t.cardBackground)
                                         .cornerRadius(12)
-                                        .overlay(RoundedRectangle(cornerRadius: 12).stroke(t.cardBorder, lineWidth: 1))
+                                        .overlay(RoundedRectangle(cornerRadius: 12).stroke(t.gold.opacity(0.45), lineWidth: 1.2))
                                     }
                                     .buttonStyle(.plain)
                                 }
@@ -470,7 +494,7 @@ struct PMDWikiView: View {
                         }
 
                     case .heroQuiz:
-                        InteractiveHeroQuizCard()
+                        FullPersonalityQuizView()
                         ForEach(filteredStarters) { s in
                             HStack(alignment: .top, spacing: 12) {
                                 CachedPokemonPortrait(dexID: s.id, fallbackSymbol: "pawprint.fill", size: 58)
@@ -529,6 +553,26 @@ struct PMDWikiView: View {
                             .pmdCard()
                         }
 
+                    case .moves:
+                        ForEach(PMDWikiDatabase.moveCombos) { m in
+                            VStack(alignment: .leading, spacing: 5) {
+                                HStack {
+                                    Text(m.name)
+                                        .font(.headline)
+                                    Spacer()
+                                    Text(m.category)
+                                        .font(.caption2.bold())
+                                        .foregroundColor(t.gold)
+                                }
+                                Text("Best Users: \(m.users)")
+                                    .font(.caption2.bold())
+                                    .foregroundColor(t.accent)
+                                Text(m.effect)
+                                    .font(.caption)
+                            }
+                            .pmdCard()
+                        }
+
                     case .dungeons:
                         Text("Major Boss Encounters")
                             .font(.headline)
@@ -556,7 +600,7 @@ struct PMDWikiView: View {
                             .pmdCard()
                         }
 
-                        Text("Dungeon Arcs & Floor Counts")
+                        Text("Dungeon Atlas & Restrictions")
                             .font(.headline)
                             .foregroundColor(t.gold)
                             .frame(maxWidth: .infinity, alignment: .leading)
@@ -571,9 +615,18 @@ struct PMDWikiView: View {
                                         .font(.caption.bold())
                                         .foregroundColor(t.gold)
                                 }
-                                Text(d.arc)
-                                    .font(.caption.bold())
-                                    .foregroundColor(t.accent)
+                                HStack {
+                                    Text(d.arc)
+                                        .font(.caption.bold())
+                                        .foregroundColor(t.accent)
+                                    Spacer()
+                                    Text(d.rules)
+                                        .font(.caption2.bold())
+                                        .padding(.horizontal, 6)
+                                        .padding(.vertical, 2)
+                                        .background(t.accent.opacity(0.2))
+                                        .cornerRadius(4)
+                                }
                                 Text("Boss: \(d.boss)  •  Loot: \(d.keyLoot)")
                                     .font(.caption2.bold())
                                     .foregroundColor(t.secondaryText)
@@ -614,6 +667,43 @@ struct PMDWikiView: View {
 
                     case .mechanics:
                         PMDTypeChartCard()
+
+                        Text("Luminous Spring Special Evolutions")
+                            .font(.headline)
+                            .foregroundColor(t.gold)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        ForEach(PMDExtraData.evolutions) { evo in
+                            HStack(spacing: 10) {
+                                CachedPokemonPortrait(dexID: evo.id, fallbackSymbol: "sparkles", size: 44)
+                                VStack(alignment: .leading, spacing: 3) {
+                                    Text("\(evo.baseName) → \(evo.evolvedName)")
+                                        .font(.subheadline.bold())
+                                    Text(evo.requirement)
+                                        .font(.caption2)
+                                        .foregroundColor(t.accent)
+                                }
+                                Spacer()
+                            }
+                            .pmdCard()
+                        }
+
+                        Text("Spinda's Café & Recycle Shop")
+                            .font(.headline)
+                            .foregroundColor(t.gold)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        ForEach(PMDExtraData.cafeMilestones) { c in
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text(c.title)
+                                    .font(.subheadline.bold())
+                                    .foregroundColor(t.accent)
+                                Text("How: \(c.trigger)")
+                                    .font(.caption2.bold())
+                                    .foregroundColor(t.secondaryText)
+                                Text(c.reward)
+                                    .font(.caption)
+                            }
+                            .pmdCard()
+                        }
 
                         Text("Floor Traps & Weather Hazards")
                             .font(.headline)
@@ -677,7 +767,6 @@ struct PMDWikiView: View {
                 .padding(.bottom, 24)
             }
         }
-        .background(t.background.ignoresSafeArea())
         .sheet(item: $selectedPokemonDetail) { p in
             PokemonDetailSheet(pokemon: p)
         }
@@ -728,76 +817,6 @@ struct PMDWikiView: View {
         searchText.isEmpty ? PMDWikiDatabase.iqGroups : PMDWikiDatabase.iqGroups.filter {
             $0.group.localizedCaseInsensitiveContains(searchText) || $0.notableMembers.localizedCaseInsensitiveContains(searchText)
         }
-    }
-}
-
-struct InteractiveHeroQuizCard: View {
-    @ObservedObject private var themeMgr = PMDThemeManager.shared
-    @State private var selectedGender: String = "Male"
-    @State private var selectedNature: String = "Brave"
-
-    private let natures = ["Hardy", "Docile", "Brave", "Jolly", "Impish", "Naive", "Timid", "Hasty", "Sassy", "Calm", "Relaxed", "Lonely", "Quirky", "Quiet", "Rash", "Bold"]
-
-    private var matchedHero: (Int, String) {
-        switch (selectedGender, selectedNature) {
-        case ("Male", "Brave"): return (25, "Pikachu")
-        case ("Female", "Hasty"): return (25, "Pikachu")
-        case ("Male", "Sassy"), ("Female", "Bold"): return (447, "Riolu")
-        case ("Male", "Hasty"), ("Female", "Quiet"): return (403, "Shinx")
-        case ("Female", "Relaxed"): return (37, "Vulpix")
-        case ("Female", "Jolly"): return (133, "Eevee")
-        case ("Male", "Relaxed"): return (231, "Phanpy")
-        case ("Female", "Naive"): return (300, "Skitty")
-        case ("Male", "Lonely"), ("Female", "Docile"): return (1, "Bulbasaur")
-        case ("Male", "Docile"), ("Female", "Brave"): return (4, "Charmander")
-        case ("Male", "Quirky"), ("Female", "Bold"): return (7, "Squirtle")
-        case ("Male", "Calm"), ("Female", "Quiet"): return (152, "Chikorita")
-        case ("Male", "Timid"), ("Female", "Calm"): return (155, "Cyndaquil")
-        case ("Male", "Jolly"), ("Female", "Sassy"): return (158, "Totodile")
-        case ("Male", "Quiet"), ("Female", "Hardy"): return (252, "Treecko")
-        case ("Male", "Hardy"), ("Female", "Rash"): return (255, "Torchic")
-        case ("Male", "Rash"), ("Female", "Lonely"): return (258, "Mudkip")
-        case ("Male", "Bold"), ("Female", "Timid"): return (387, "Turtwig")
-        case ("Male", "Naive"), ("Female", "Impish"): return (390, "Chimchar")
-        case ("Male", "Impish"), ("Female", "Quirky"): return (393, "Piplup")
-        default: return (25, "Pikachu (or Partner Choice)")
-        }
-    }
-
-    var body: some View {
-        let t = themeMgr.current
-        VStack(alignment: .leading, spacing: 10) {
-            Text("Starter Personality Quiz Matcher")
-                .font(.headline)
-                .foregroundColor(t.gold)
-
-            Picker("Gender", selection: $selectedGender) {
-                Text("Male").tag("Male")
-                Text("Female").tag("Female")
-            }
-            .pickerStyle(.segmented)
-
-            Picker("Quiz Nature Result", selection: $selectedNature) {
-                ForEach(natures, id: \.self) { Text($0).tag($0) }
-            }
-
-            HStack(spacing: 12) {
-                CachedPokemonPortrait(dexID: matchedHero.0, fallbackSymbol: "sparkles", size: 54)
-                VStack(alignment: .leading, spacing: 3) {
-                    Text("Matched Hero:")
-                        .font(.caption2.bold())
-                        .foregroundColor(t.secondaryText)
-                    Text(matchedHero.1)
-                        .font(.title3.bold())
-                        .foregroundColor(t.accent)
-                }
-                Spacer()
-            }
-            .padding(8)
-            .background(t.background)
-            .cornerRadius(10)
-        }
-        .pmdCard()
     }
 }
 
@@ -876,7 +895,6 @@ struct PokemonDetailSheet: View {
                     }
                     .pmdCard()
 
-                    // Dialogue Emotion Portraits Strip
                     VStack(alignment: .leading, spacing: 8) {
                         Text("Dialogue Portraits")
                             .font(.headline)
@@ -920,7 +938,7 @@ struct PokemonDetailSheet: View {
                 }
                 .padding()
             }
-            .background(t.background.ignoresSafeArea())
+            .background(PMDAtmosphericBackground())
             .navigationTitle(pokemon.name)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

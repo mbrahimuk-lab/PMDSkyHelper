@@ -1,13 +1,47 @@
 ﻿import SwiftUI
 
+enum MainTab: Int, CaseIterable, Identifiable {
+    case rescue = 0
+    case wonderMail = 1
+    case wiki = 2
+    case tools = 3
+    case saved = 4
+
+    var id: Int { rawValue }
+
+    var title: String {
+        switch self {
+        case .rescue:     return "SOS Rescue"
+        case .wonderMail: return "Wonder Mail"
+        case .wiki:       return "Sky Wiki"
+        case .tools:      return "Tools"
+        case .saved:      return "Saved"
+        }
+    }
+
+    var icon: String {
+        switch self {
+        case .rescue:     return "cross.case.fill"
+        case .wonderMail: return "envelope.badge.fill"
+        case .wiki:       return "book.closed.fill"
+        case .tools:      return "wrench.and.screwdriver.fill"
+        case .saved:      return "bookmark.fill"
+        }
+    }
+}
+
 struct ContentView: View {
-    @Environment(\.colorScheme) private var scheme
     @ObservedObject private var themeMgr = PMDThemeManager.shared
     @ObservedObject private var syncMgr = OfflineWikiSyncManager.shared
 
     @AppStorage("selectedRegion") private var selectedRegionRaw: String = GameRegion.europe.rawValue
     @AppStorage("savedCodesJSON") private var savedCodesJSON: String = "[]"
-    @State private var showVersionGuide: Bool = false
+    @AppStorage("teamHeroDexID") private var heroDexID: Int = 25
+    @AppStorage("teamPartnerDexID") private var partnerDexID: Int = 447
+    @AppStorage("teamName") private var teamName: String = "Team Poképals"
+
+    @State private var activeTab: MainTab = .rescue
+    @State private var showTeamCustomizer: Bool = false
 
     private var selectedRegion: Binding<GameRegion> {
         Binding(
@@ -52,104 +86,134 @@ struct ContentView: View {
     var body: some View {
         let t = themeMgr.current
         ZStack {
+            PMDAtmosphericBackground()
+
             NavigationStack {
                 VStack(spacing: 0) {
-                    // Top Guild / Temporal Tower Region Header
-                    VStack(alignment: .leading, spacing: 6) {
-                        HStack {
-                            Label("Game Version", systemImage: "gear.circle.fill")
-                                .font(.caption.bold())
-                                .foregroundColor(t.accent)
-                            Spacer()
-                            Picker("Game Version", selection: selectedRegion) {
-                                ForEach(GameRegion.allCases) { region in
-                                    Text(region.displayName).tag(region)
-                                }
-                            }
-                            .pickerStyle(.menu)
-                            .tint(t.gold)
-                        }
-
+                    // Custom Explorer Team Badge Header
+                    HStack(spacing: 10) {
                         Button {
-                            withAnimation(.easeInOut(duration: 0.2)) {
-                                showVersionGuide.toggle()
-                            }
+                            showTeamCustomizer = true
                         } label: {
                             HStack(spacing: 6) {
-                                Image(systemName: "questionmark.circle.fill")
-                                Text("Check version on 3DS (TWiLight Menu++ & Luma3DS)")
-                                    .font(.caption2.bold())
-                                Spacer()
-                                Image(systemName: showVersionGuide ? "chevron.up" : "chevron.down")
-                                    .font(.caption2)
+                                CachedPokemonPortrait(dexID: heroDexID, fallbackSymbol: "star.fill", size: 36)
+                                CachedPokemonPortrait(dexID: partnerDexID, fallbackSymbol: "heart.fill", size: 36)
+                                VStack(alignment: .leading, spacing: 1) {
+                                    Text(teamName)
+                                        .font(.caption.bold())
+                                        .foregroundColor(t.gold)
+                                        .lineLimit(1)
+                                    Text("Tap to customize team")
+                                        .font(.system(size: 10))
+                                        .foregroundColor(t.secondaryText)
+                                }
                             }
-                            .foregroundColor(t.accent)
                         }
+                        .buttonStyle(.plain)
 
-                        if showVersionGuide {
-                            VStack(alignment: .leading, spacing: 4) {
-                                Text("1. Highlight *Explorers of Sky* in **TWiLight Menu++** and press **Y**.")
-                                Text("2. Check **Title ID**: **C2SP** = Europe, **C2SE** = USA/AU, **C2SJ** = Japan.")
+                        Spacer()
+
+                        Picker("Region", selection: selectedRegion) {
+                            ForEach(GameRegion.allCases) { r in
+                                Text(r.rawValue).tag(r)
                             }
-                            .font(.caption2)
-                            .foregroundColor(t.primaryText)
-                            .padding(8)
-                            .background(t.background)
-                            .cornerRadius(8)
                         }
+                        .pickerStyle(.menu)
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 4)
+                        .background(t.innerBezel.opacity(0.65))
+                        .cornerRadius(8)
+                        .overlay(RoundedRectangle(cornerRadius: 8).stroke(t.gold.opacity(0.6), lineWidth: 1))
+                        .tint(t.gold)
                     }
-                    .padding(.horizontal)
+                    .padding(.horizontal, 12)
                     .padding(.vertical, 8)
                     .background(t.cardBackground)
+                    .overlay(Rectangle().frame(height: 1.5).foregroundColor(t.gold.opacity(0.65)), alignment: .bottom)
 
-                    TabView {
-                        RescueConverterView(
-                            region: selectedRegion.wrappedValue,
-                            onSaveCode: { title, code in
-                                addSavedEntry(title: title, category: "A-OK Rescue", region: selectedRegion.wrappedValue, code: code)
-                            }
-                        )
-                        .tabItem {
-                            Label("SOS → A-OK", systemImage: "cross.case.fill")
-                        }
-
-                        WonderMailGeneratorView(
-                            region: selectedRegion.wrappedValue,
-                            onSaveCode: { title, code in
-                                addSavedEntry(title: title, category: "Wonder Mail S", region: selectedRegion.wrappedValue, code: code)
-                            }
-                        )
-                        .tabItem {
-                            Label("Wonder Mail S", systemImage: "envelope.badge.fill")
-                        }
-
-                                                PMDWikiView()
-                            .tabItem {
-                                Label("Sky Wiki", systemImage: "book.closed.fill")
-                            }
-
-                        PMDToolsView(
-                            onSaveCode: { title, code in
-                                addSavedEntry(title: title, category: "Wonder Mail S", region: selectedRegion.wrappedValue, code: code)
-                            }
-                        )
-                        .tabItem {
-                            Label("Tools", systemImage: "wrench.and.screwdriver.fill")
-                        }
-
-                        SavedHistoryView(
-                            entries: savedEntries,
-                            onUpdate: updateSavedEntries
-                        )
-                        .tabItem {
-                            Label("Saved (\(savedEntries.count))", systemImage: "bookmark.fill")
+                    // Active Screen Content
+                    Group {
+                        switch activeTab {
+                        case .rescue:
+                            RescueConverterView(
+                                region: selectedRegion.wrappedValue,
+                                onSaveCode: { title, code in
+                                    addSavedEntry(title: title, category: "A-OK Rescue", region: selectedRegion.wrappedValue, code: code)
+                                }
+                            )
+                        case .wonderMail:
+                            WonderMailGeneratorView(
+                                region: selectedRegion.wrappedValue,
+                                onSaveCode: { title, code in
+                                    addSavedEntry(title: title, category: "Wonder Mail S", region: selectedRegion.wrappedValue, code: code)
+                                }
+                            )
+                        case .wiki:
+                            PMDWikiView()
+                        case .tools:
+                            PMDToolsView(
+                                onSaveCode: { title, code in
+                                    addSavedEntry(title: title, category: "Wonder Mail S", region: selectedRegion.wrappedValue, code: code)
+                                }
+                            )
+                        case .saved:
+                            SavedHistoryView(
+                                entries: savedEntries,
+                                onUpdate: updateSavedEntries
+                            )
                         }
                     }
-                    .tint(t.accent)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
 
-                    
+                    // Custom DS-Style Bottom Navigation Bar
+                    HStack(spacing: 4) {
+                        ForEach(MainTab.allCases) { tab in
+                            let isSelected = activeTab == tab
+                            Button {
+                                UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                                withAnimation(.easeInOut(duration: 0.16)) {
+                                    activeTab = tab
+                                }
+                            } label: {
+                                VStack(spacing: 3) {
+                                    ZStack(alignment: .topTrailing) {
+                                        Image(systemName: tab.icon)
+                                            .font(.system(size: 16, weight: .bold))
+                                        if tab == .saved && !savedEntries.isEmpty {
+                                            Text("\(savedEntries.count)")
+                                                .font(.system(size: 8, weight: .heavy))
+                                                .padding(.horizontal, 4)
+                                                .background(t.gold)
+                                                .foregroundColor(.black)
+                                                .clipShape(Capsule())
+                                                .offset(x: 8, y: -4)
+                                        }
+                                    }
+                                    Text(tab.title)
+                                        .font(.system(size: 10, weight: isSelected ? .heavy : .semibold))
+                                        .lineLimit(1)
+                                }
+                                .frame(maxWidth: .infinity)
+                                .padding(.vertical, 7)
+                                .background(isSelected ? t.accent.opacity(0.22) : Color.clear)
+                                .foregroundColor(isSelected ? t.gold : t.secondaryText)
+                                .cornerRadius(10)
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: 10)
+                                        .stroke(isSelected ? t.gold.opacity(0.75) : Color.clear, lineWidth: 1.2)
+                                )
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                    .padding(.horizontal, 8)
+                    .padding(.top, 6)
+                    .padding(.bottom, 6)
+                    .background(t.cardBackground)
+                    .overlay(Rectangle().frame(height: 1.5).foregroundColor(t.gold.opacity(0.65)), alignment: .top)
                 }
-                .navigationTitle("PMD Sky Helper")
+                .background(PMDAtmosphericBackground())
+                .navigationTitle("Explorers of Sky")
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
                     ToolbarItem(placement: .topBarLeading) {
@@ -162,12 +226,26 @@ struct ContentView: View {
                                 }
                             }
                         } label: {
-                            Image(systemName: "paintpalette.fill")
-                                .foregroundColor(t.gold)
+                            HStack(spacing: 4) {
+                                Image(systemName: "paintpalette.fill")
+                                Text("Theme")
+                                    .font(.caption.bold())
+                            }
+                            .foregroundColor(t.gold)
                         }
                     }
 
-                    
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Button {
+                            showTeamCustomizer = true
+                        } label: {
+                            Image(systemName: "person.2.badge.gearshape.fill")
+                                .foregroundColor(t.accent)
+                        }
+                    }
+                }
+                .sheet(isPresented: $showTeamCustomizer) {
+                    TeamBadgeCustomizerSheet(teamName: $teamName, heroDexID: $heroDexID, partnerDexID: $partnerDexID)
                 }
             }
             .preferredColorScheme(t.isLight ? .light : .dark)
@@ -179,6 +257,85 @@ struct ContentView: View {
         }
         .task {
             await syncMgr.startInitialSyncIfNeeded(force: false)
+        }
+    }
+}
+
+struct TeamBadgeCustomizerSheet: View {
+    @Binding var teamName: String
+    @Binding var heroDexID: Int
+    @Binding var partnerDexID: Int
+    @Environment(\.dismiss) private var dismiss
+    @ObservedObject private var themeMgr = PMDThemeManager.shared
+
+    var body: some View {
+        let t = themeMgr.current
+        NavigationStack {
+            ScrollView {
+                VStack(spacing: 16) {
+                    VStack(spacing: 10) {
+                        Text("EXPLORER TEAM BADGE")
+                            .font(.caption.bold())
+                            .foregroundColor(t.gold)
+                        HStack(spacing: 16) {
+                            CachedPokemonPortrait(dexID: heroDexID, emotion: "Happy", fallbackSymbol: "star.fill", size: 72)
+                            CachedPokemonPortrait(dexID: partnerDexID, emotion: "Happy", fallbackSymbol: "heart.fill", size: 72)
+                        }
+                        TextField("Team Name", text: $teamName)
+                            .font(.headline)
+                            .multilineTextAlignment(.center)
+                            .padding(10)
+                            .background(t.background)
+                            .cornerRadius(10)
+                    }
+                    .pmdCard()
+
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("Select Hero Portrait")
+                            .font(.headline)
+                            .foregroundColor(t.accent)
+                        LazyVGrid(columns: [GridItem(.adaptive(minimum: 56))], spacing: 8) {
+                            ForEach(PMDWikiDatabase.starters) { s in
+                                Button {
+                                    heroDexID = s.id
+                                } label: {
+                                    CachedPokemonPortrait(dexID: s.id, fallbackSymbol: "pawprint.fill", size: 52)
+                                        .overlay(RoundedRectangle(cornerRadius: 10).stroke(heroDexID == s.id ? Color.green : Color.clear, lineWidth: 2.5))
+                                }
+                                .buttonStyle(.plain)
+                            }
+                        }
+                    }
+                    .pmdCard()
+
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("Select Partner Portrait")
+                            .font(.headline)
+                            .foregroundColor(t.accent)
+                        LazyVGrid(columns: [GridItem(.adaptive(minimum: 56))], spacing: 8) {
+                            ForEach(PMDWikiDatabase.starters) { s in
+                                Button {
+                                    partnerDexID = s.id
+                                } label: {
+                                    CachedPokemonPortrait(dexID: s.id, fallbackSymbol: "pawprint.fill", size: 52)
+                                        .overlay(RoundedRectangle(cornerRadius: 10).stroke(partnerDexID == s.id ? Color.green : Color.clear, lineWidth: 2.5))
+                                }
+                                .buttonStyle(.plain)
+                            }
+                        }
+                    }
+                    .pmdCard()
+                }
+                .padding()
+            }
+            .background(PMDAtmosphericBackground())
+            .navigationTitle("Customize Team")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("Done") { dismiss() }
+                }
+            }
         }
     }
 }
@@ -361,7 +518,6 @@ struct RescueConverterView: View {
             }
             .padding()
         }
-        .background(PMDTheme.background(scheme).ignoresSafeArea())
         .sheet(isPresented: $showScanner) {
             CameraOCRView(expectedLength: 54) { scanned in
                 sosRawChars = PMDCrypto.sanitizeScannedPassword(scanned, expectedLength: 54)
@@ -430,7 +586,7 @@ struct WonderMailGeneratorView: View {
                                     .cornerRadius(10)
                                     .overlay(
                                         RoundedRectangle(cornerRadius: 10)
-                                            .stroke(PMDTheme.cardBorder(scheme), lineWidth: 1)
+                                            .stroke(PMDTheme.cardBorder(scheme).opacity(0.6), lineWidth: 1)
                                     )
                                 }
                                 .buttonStyle(.plain)
@@ -554,7 +710,6 @@ struct WonderMailGeneratorView: View {
             }
             .padding()
         }
-        .background(PMDTheme.background(scheme).ignoresSafeArea())
         .sheet(isPresented: $show3DSHelper) {
             StepByStep3DSEntryView(title: "3DS Wonder Mail Entry", formattedCode: generatedCode, groupSize: 5)
         }
@@ -603,31 +758,55 @@ struct WonderMailGeneratorView: View {
     }
 }
 
-// MARK: - Tab 4: Saved Code History & Favorites
+// MARK: - Tab 5: Saved Code History & Favorites
 struct SavedHistoryView: View {
     @Environment(\.colorScheme) private var scheme
     let entries: [SavedCodeEntry]
     let onUpdate: ([SavedCodeEntry]) -> Void
 
     @State private var favoritesOnly: Bool = false
+    @State private var searchText: String = ""
     @State private var activeEntryFor3DS: SavedCodeEntry?
 
     private var displayedEntries: [SavedCodeEntry] {
-        favoritesOnly ? entries.filter { $0.isFavorite } : entries
+        entries.filter { entry in
+            (!favoritesOnly || entry.isFavorite) &&
+            (searchText.isEmpty || entry.title.localizedCaseInsensitiveContains(searchText) || entry.code.localizedCaseInsensitiveContains(searchText))
+        }
+    }
+
+    private var exportBackupText: String {
+        entries.map { "[\($0.category) - \($0.region)] \($0.title)\n\($0.code)" }.joined(separator: "\n\n---\n\n")
     }
 
     var body: some View {
         ScrollView {
             VStack(spacing: 12) {
-                HStack {
-                    Text("Saved Passwords")
-                        .font(.headline)
-                        .foregroundColor(PMDTheme.accent(scheme))
-                    Spacer()
-                    Toggle("Favorites Only", isOn: $favoritesOnly)
-                        .labelsHidden()
-                    Text("Favorites")
-                        .font(.caption.bold())
+                VStack(spacing: 8) {
+                    HStack {
+                        Text("Saved Passwords (\(entries.count))")
+                            .font(.headline)
+                            .foregroundColor(PMDTheme.accent(scheme))
+                        Spacer()
+                        if !entries.isEmpty {
+                            ShareLink(item: exportBackupText) {
+                                Label("Backup", systemImage: "square.and.arrow.up")
+                                    .font(.caption.bold())
+                            }
+                            .buttonStyle(.bordered)
+                        }
+                        Toggle("Favorites Only", isOn: $favoritesOnly)
+                            .labelsHidden()
+                        Text("★")
+                            .font(.subheadline.bold())
+                            .foregroundColor(PMDTheme.gold(scheme))
+                    }
+
+                    TextField("Search saved codes...", text: $searchText)
+                        .font(.caption)
+                        .padding(8)
+                        .background(PMDTheme.background(scheme))
+                        .cornerRadius(8)
                 }
                 .pmdCard()
 
@@ -705,7 +884,6 @@ struct SavedHistoryView: View {
             }
             .padding()
         }
-        .background(PMDTheme.background(scheme).ignoresSafeArea())
         .sheet(item: $activeEntryFor3DS) { entry in
             StepByStep3DSEntryView(
                 title: entry.title,
@@ -729,5 +907,3 @@ struct SavedHistoryView: View {
         onUpdate(list)
     }
 }
-
-
