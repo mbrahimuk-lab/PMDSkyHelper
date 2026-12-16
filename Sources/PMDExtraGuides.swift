@@ -303,3 +303,117 @@ struct PMDExtraData {
         )
     ]
 }
+
+struct FullPersonalityQuizView: View {
+    @ObservedObject private var themeMgr = PMDThemeManager.shared
+    @State private var gender: String = "Male"
+    @State private var scores: [String: Int] = [:]
+    @State private var currentQ: Int = 0
+    @State private var quizFinished: Bool = false
+
+    private var winningNature: String {
+        scores.max(by: { $0.value < $1.value })?.key ?? "Brave"
+    }
+
+    private var heroMatch: (Int, String) {
+        switch (gender, winningNature) {
+        case ("Male", "Brave"), ("Female", "Hasty"): return (25, "Pikachu")
+        case ("Male", "Sassy"), ("Female", "Bold"): return (447, "Riolu")
+        case ("Male", "Hasty"), ("Female", "Quiet"): return (403, "Shinx")
+        case ("Female", "Relaxed"): return (37, "Vulpix")
+        case ("Female", "Jolly"): return (133, "Eevee")
+        case ("Male", "Relaxed"): return (231, "Phanpy")
+        case ("Female", "Naive"): return (300, "Skitty")
+        case ("Male", "Lonely"), ("Female", "Docile"): return (1, "Bulbasaur")
+        case ("Male", "Docile"), ("Female", "Brave"): return (4, "Charmander")
+        case ("Male", "Quirky"), ("Female", "Bold"): return (7, "Squirtle")
+        case ("Male", "Calm"), ("Female", "Quiet"): return (152, "Chikorita")
+        case ("Male", "Timid"), ("Female", "Calm"): return (155, "Cyndaquil")
+        case ("Male", "Jolly"), ("Female", "Sassy"): return (158, "Totodile")
+        case ("Male", "Quiet"), ("Female", "Hardy"): return (252, "Treecko")
+        case ("Male", "Hardy"), ("Female", "Rash"): return (255, "Torchic")
+        case ("Male", "Rash"), ("Female", "Lonely"): return (258, "Mudkip")
+        case ("Male", "Bold"), ("Female", "Timid"): return (387, "Turtwig")
+        case ("Male", "Naive"), ("Female", "Impish"): return (390, "Chimchar")
+        case ("Male", "Impish"), ("Female", "Quirky"): return (393, "Piplup")
+        default: return (25, "Pikachu")
+        }
+    }
+
+    var body: some View {
+        let t = themeMgr.current
+        VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                Text("Explorers of Sky Personality Test")
+                    .font(.headline)
+                    .foregroundColor(t.gold)
+                Spacer()
+                if quizFinished || currentQ > 0 {
+                    Button("Restart") {
+                        scores = [:]
+                        currentQ = 0
+                        quizFinished = false
+                    }
+                    .font(.caption.bold())
+                    .foregroundColor(t.accent)
+                }
+            }
+
+            Picker("Character Gender", selection: $gender) {
+                Text("Male").tag("Male")
+                Text("Female").tag("Female")
+            }
+            .pickerStyle(.segmented)
+
+            if !quizFinished {
+                let q = PMDExtraData.quizQuestions[currentQ]
+                Text("Question \(currentQ + 1) of \(PMDExtraData.quizQuestions.count)")
+                    .font(.caption2.bold())
+                    .foregroundColor(t.accent)
+                Text(q.prompt)
+                    .font(.subheadline.bold())
+
+                ForEach(0..<q.options.count, id: \.self) { idx in
+                    let opt = q.options[idx]
+                    Button {
+                        for (nat, pts) in opt.naturePoints {
+                            scores[nat, default: 0] += pts
+                        }
+                        if currentQ + 1 < PMDExtraData.quizQuestions.count {
+                            currentQ += 1
+                        } else {
+                            quizFinished = true
+                        }
+                    } label: {
+                        Text(opt.text)
+                            .font(.caption.bold())
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(10)
+                            .background(t.background)
+                            .cornerRadius(8)
+                    }
+                    .buttonStyle(.plain)
+                }
+            } else {
+                HStack(spacing: 14) {
+                    CachedPokemonPortrait(dexID: heroMatch.0, fallbackSymbol: "sparkles", size: 64)
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("Your Aura Nature: \(winningNature)")
+                            .font(.caption.bold())
+                            .foregroundColor(t.gold)
+                        Text("You are \(heroMatch.1)!")
+                            .font(.title3.bold())
+                            .foregroundColor(t.accent)
+                        Text("Best Partner Synergy: Pick a Water or Grass type if Fire/Electric, or Electric/Fire if Water/Grass.")
+                            .font(.caption2)
+                            .foregroundColor(t.secondaryText)
+                    }
+                }
+                .padding(10)
+                .background(t.background)
+                .cornerRadius(10)
+            }
+        }
+        .pmdCard()
+    }
+}

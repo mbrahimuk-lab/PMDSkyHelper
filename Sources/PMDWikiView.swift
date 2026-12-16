@@ -438,7 +438,13 @@ struct PMDWikiView: View {
 
                 ScrollView {
                     LazyVStack(spacing: 12) {
-                        switch selectedCategory {
+                        wikiCategoryContent(t: t)
+        }
+    }
+
+    @ViewBuilder
+    private func wikiCategoryContent(t: PMDAppTheme) -> some View {
+        switch selectedCategory {
                         case .story:
                             ForEach(["Main Story", "Post-Game Story"], id: \.self) { actName in
                                 Text(actName == "Main Story" ? "Main Story (Chapters 1–20)" : "Post-Game Story (Chapters 21–28)")
@@ -723,16 +729,6 @@ struct PMDWikiView: View {
                                 .pmdCard()
                             }
                         }
-                    }
-                    .padding(.horizontal)
-                    .padding(.bottom, 24)
-                }
-            }
-            .navigationDestination(for: WikiArticleTarget.self) { target in
-                WikiArticleDetailView(target: target) { nextTarget in
-                    navPath.append(nextTarget)
-                }
-            }
         }
     }
 
@@ -999,3 +995,4 @@ struct WikiArticleDetailView: View {
         }
     }
 }
+

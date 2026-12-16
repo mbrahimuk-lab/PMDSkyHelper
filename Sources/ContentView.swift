@@ -364,7 +364,33 @@ struct RescueConverterView: View {
     var body: some View {
         ScrollView {
             VStack(spacing: 14) {
-                VStack(alignment: .leading, spacing: 10) {
+                sosInputCard
+                revivalOptionsCard
+                if let err = errorMessage {
+                    Text(err)
+                        .font(.caption.bold())
+                        .foregroundColor(.red)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .pmdCard()
+                }
+                if !aokOutput.isEmpty {
+                    aokResultCard
+                }
+            }
+            .padding()
+        }
+        .sheet(isPresented: $showScanner) {
+            CameraOCRView(expectedLength: 54) { scanned in
+                sosRawChars = PMDCrypto.sanitizeScannedPassword(scanned, expectedLength: 54)
+            }
+        }
+        .sheet(isPresented: $show3DSHelper) {
+            StepByStep3DSEntryView(title: "3DS A-OK Entry", formattedCode: aokOutput, groupSize: 6)
+        }
+    }
+
+    private var sosInputCard: some View {
+        VStack(alignment: .leading, spacing: 10) {
                     HStack {
                         Text("1. SOS Mail (\(sosRawChars.count)/54)")
                             .font(.headline)
@@ -418,11 +444,13 @@ struct RescueConverterView: View {
                             }
                         )
                     }
-                }
-                .pmdCard()
+        }
+        .pmdCard()
+    }
 
-                VStack(alignment: .leading, spacing: 10) {
-                    Text("2. Revival Options (\(region.rawValue))")
+    private var revivalOptionsCard: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("2. Revival Options (\(region.rawValue))")
                         .font(.headline)
                         .foregroundColor(PMDTheme.accent(scheme))
 
@@ -457,20 +485,13 @@ struct RescueConverterView: View {
                         .padding(.vertical, 6)
                     }
                     .buttonStyle(.borderedProminent)
-                }
-                .pmdCard()
+        }
+        .pmdCard()
+    }
 
-                if let err = errorMessage {
-                    Text(err)
-                        .font(.caption.bold())
-                        .foregroundColor(.red)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .pmdCard()
-                }
-
-                if !aokOutput.isEmpty {
-                    VStack(alignment: .leading, spacing: 10) {
-                        Text("3. A-OK Mail Password")
+    private var aokResultCard: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("3. A-OK Mail Password")
                             .font(.headline)
                             .foregroundColor(PMDTheme.gold(scheme))
 
@@ -513,19 +534,7 @@ struct RescueConverterView: View {
                             .buttonStyle(.bordered)
                         }
                     }
-                    .pmdCard()
-                }
-            }
-            .padding()
-        }
-        .sheet(isPresented: $showScanner) {
-            CameraOCRView(expectedLength: 54) { scanned in
-                sosRawChars = PMDCrypto.sanitizeScannedPassword(scanned, expectedLength: 54)
-            }
-        }
-        .sheet(isPresented: $show3DSHelper) {
-            StepByStep3DSEntryView(title: "3DS A-OK Entry", formattedCode: aokOutput, groupSize: 6)
-        }
+        .pmdCard()
     }
 
     private func convertCode() {
@@ -907,3 +916,4 @@ struct SavedHistoryView: View {
         onUpdate(list)
     }
 }
+
