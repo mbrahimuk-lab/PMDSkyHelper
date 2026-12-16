@@ -16,7 +16,7 @@ jobs:
         run: |
           mkdir -p Sounds
           brew install fluid-synth
-          python3 -m pip install --break-system-packages "git+https://github.com/SkyTemple/skytemple-dse.git"
+          CXXFLAGS="-Wno-c++11-narrowing" python3 -m pip install --break-system-packages "git+https://github.com/SkyTemple/skytemple-dse.git"
           python3 - << 'EOF'
           import os, subprocess
           from skytemple_dse.dse.smdl.model import Smdl
@@ -104,3 +104,4 @@ jobs:
         with:
           name: PMDSkyHelper-unsigned-ipa
           path: ${{ runner.temp }}/PMDSkyHelper-unsigned.ipa
+
