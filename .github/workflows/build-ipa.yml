@@ -15,84 +15,41 @@ jobs:
       - name: Synthesize Jukebox Tracks to AAC M4A
         run: |
           mkdir -p Sounds
-          brew install fluid-synth
-          CXXFLAGS="-Wno-c++11-narrowing" python3 -m pip install --break-system-packages "git+https://github.com/SkyTemple/skytemple-dse.git"
-          python3 - << 'EOF'
-          import os, subprocess, inspect
-          from skytemple_dse.dse.smdl.model import Smdl
-          from skytemple_dse.dse.swdl.model import Swdl
-          import skytemple_dse.dse.smdl.writer as smdl_w
-          import skytemple_dse.dse.swdl.writer as swdl_w
+          git clone --depth 1 https://github.com/PsyCommando/ppmdu.git /tmp/ppmdu
+          cmake -S /tmp/ppmdu -B /tmp/ppmdu/build -DCMAKE_CXX_FLAGS="-Wno-c++11-narrowing -std=c++14"
+          cmake --build /tmp/ppmdu/build --target ppmd_audioutil -j$(sysctl -n hw.ncpu)
+          AUDIOUTIL=$(find /tmp/ppmdu/build -name "ppmd_audioutil" -type f | head -n 1)
 
-          print("Smdl methods:", [m for m in dir(Smdl) if not m.startswith("_")])
-          print("Swdl methods:", [m for m in dir(Swdl) if not m.startswith("_")])
-          print("SmdlWriter sig:", inspect.signature(smdl_w.SmdlWriter))
-          print("SwdlWriter sig:", inspect.signature(swdl_w.SwdlWriter))
+          declare -a TRACKS=(
+            "bgm0001:01_Title_Theme"
+            "bgm0003:02_Treasure_Town"
+            "bgm0004:03_Wigglytuffs_Guild"
+            "bgm0008:04_Beach_Cave"
+            "bgm0021:05_Amp_Plains"
+            "bgm0044:06_Temporal_Tower"
+            "bgm0045:07_Dialgas_Fight_to_the_Finish"
+            "bgm0054:08_Through_the_Sea_of_Time"
+            "bgm0060:09_Dont_Ever_Forget"
+            "bgm0075:10_Sky_Jukebox"
+            "bgm0113:11_Spindas_Cafe"
+            "bgm0126:12_Shaymin_Village"
+          )
 
-          tracks = {
-              "bgm0001": "01_Title_Theme",
-              "bgm0003": "02_Treasure_Town",
-              "bgm0004": "03_Wigglytuffs_Guild",
-              "bgm0008": "04_Beach_Cave",
-              "bgm0021": "05_Amp_Plains",
-              "bgm0044": "06_Temporal_Tower",
-              "bgm0045": "07_Dialgas_Fight_to_the_Finish",
-              "bgm0054": "08_Through_the_Sea_of_Time",
-              "bgm0060": "09_Dont_Ever_Forget",
-              "bgm0075": "10_Sky_Jukebox",
-              "bgm0113": "11_Spindas_Cafe",
-              "bgm0126": "12_Shaymin_Village",
-          }
+          for entry in "${TRACKS[@]}"; do
+            code="${entry%%:*}"
+            title="${entry##*:}"
+            if [ -f "RawSound/${code}.smd" ] && [ -f "RawSound/${code}.swd" ]; then
+              "$AUDIOUTIL" -b RawSound/bgm.swd "RawSound/${code}.swd" "RawSound/${code}.smd" "Sounds/${title}.wav"
+              afconvert -f m4af -d aac -b 128000 "Sounds/${title}.wav" "Sounds/${title}.m4a"
+              rm -f "Sounds/${title}.wav"
+              echo "Rendered Sounds/${title}.m4a"
+            fi
+          done
 
-          main_bank = Swdl(open("RawSound/bgm.swd", "rb").read())
-          rendered = 0
-          for code, title in tracks.items():
-              smd_path = f"RawSound/{code}.smd"
-              swd_path = f"RawSound/{code}.swd"
-              if os.path.exists(smd_path) and os.path.exists(swd_path):
-                  smdl = Smdl(open(smd_path, "rb").read())
-                  swdl = Swdl(open(swd_path, "rb").read())
-                  mid_path = f"/tmp/{title}.mid"
-                  sf2_path = f"/tmp/{title}.sf2"
-                  wav_path = f"Sounds/{title}.wav"
-                  m4a_path = f"Sounds/{title}.m4a"
-
-                  # Export MIDI via SmdlWriter or Smdl.to_midi
-                  if hasattr(smdl, "to_midi"):
-                      res = smdl.to_midi()
-                      if hasattr(res, "save"): res.save(mid_path)
-                  else:
-                      w = smdl_w.SmdlWriter(smdl)
-                      if hasattr(w, "write_midi"): w.write_midi(mid_path)
-                      elif hasattr(w, "to_midi"): w.to_midi().save(mid_path)
-
-                  # Export SF2 via SwdlWriter or Swdl.to_sf2
-                  if hasattr(swdl, "to_sf2"):
-                      res = swdl.to_sf2(main_bank)
-                      if hasattr(res, "save"): res.save(sf2_path)
-                      elif isinstance(res, (bytes, bytearray)): open(sf2_path, "wb").write(res)
-                  else:
-                      try:
-                          w = swdl_w.SwdlWriter(swdl, main_bank)
-                      except TypeError:
-                          w = swdl_w.SwdlWriter(swdl)
-                      if hasattr(w, "write_sf2"): w.write_sf2(sf2_path)
-                      elif hasattr(w, "to_sf2"):
-                          res = w.to_sf2()
-                          if hasattr(res, "save"): res.save(sf2_path)
-                          elif isinstance(res, (bytes, bytearray)): open(sf2_path, "wb").write(res)
-
-                  if os.path.exists(mid_path) and os.path.exists(sf2_path):
-                      subprocess.run(["fluidsynth", "-ni", "-F", wav_path, "-r", "44100", sf2_path, mid_path], check=True)
-                      subprocess.run(["afconvert", "-f", "m4af", "-d", "aac", "-b", "128000", wav_path, m4a_path], check=True)
-                      os.remove(wav_path)
-                      rendered += 1
-                      print(f"Synthesized {m4a_path}")
-
-          print(f"Total M4A tracks created: {rendered}")
-          assert rendered == 12, f"Expected 12 tracks, got {rendered}"
-          EOF
-          rm -rf RawSound
+          COUNT=$(ls -1 Sounds/*.m4a 2>/dev/null | wc -l | tr -d ' ')
+          echo "Total M4A tracks created: $COUNT"
+          test "$COUNT" -eq 12
+          rm -rf RawSound /tmp/ppmdu
 
       - name: Generate High-Res Time Gear App Icon
         run: |
@@ -129,4 +86,3 @@ jobs:
         with:
           name: PMDSkyHelper-unsigned-ipa
           path: ${{ runner.temp }}/PMDSkyHelper-unsigned.ipa
-
