@@ -15,22 +15,18 @@ jobs:
       - name: Synthesize Jukebox Tracks to AAC M4A
         run: |
           mkdir -p Sounds
-          brew install uv fluid-synth
-          uv run --python 3.11 --with skytemple-dse --with pydub python - << 'EOF'
-          import os, subprocess, wave
-          import skytemple_dse
+          brew install fluid-synth
+          python3 -m pip install --break-system-packages "git+https://github.com/SkyTemple/skytemple-dse.git"
+          python3 - << 'EOF'
+          import os, subprocess
           from skytemple_dse.dse.smdl.model import Smdl
           from skytemple_dse.dse.swdl.model import Swdl
 
-          # Locate synthesizer entry point across skytemple-dse versions
-          synth_fn = None
-          try:
-              from skytemple_dse.dse.synthesis import synthesize_smdl
-              synth_fn = "func"
-          except ImportError:
-              import pkgutil, importlib
-              for _, modname, _ in pkgutil.walk_packages(skytemple_dse.__path__, skytemple_dse.__name__ + "."):
-                  print("Found module:", modname)
+          # Find MIDI and SF2 exporters in skytemple_dse
+          import skytemple_dse.dse.smdl.writer as smdl_writer
+          import skytemple_dse.dse.swdl.writer as swdl_writer
+          print("smdl_writer attrs:", dir(smdl_writer))
+          print("swdl_writer attrs:", dir(swdl_writer))
 
           tracks = {
               "bgm0001": "01_Title_Theme",
@@ -51,16 +47,30 @@ jobs:
           for code, title in tracks.items():
               smd_path = f"RawSound/{code}.smd"
               swd_path = f"RawSound/{code}.swd"
-              if os.path.exists(smd_path) and os.path.exists(swd_path) and synth_fn == "func":
+              if os.path.exists(smd_path) and os.path.exists(swd_path):
                   smdl = Smdl.from_bytes(open(smd_path, "rb").read())
                   swdl = Swdl.from_bytes(open(swd_path, "rb").read())
+                  mid_path = f"/tmp/{title}.mid"
+                  sf2_path = f"/tmp/{title}.sf2"
                   wav_path = f"Sounds/{title}.wav"
                   m4a_path = f"Sounds/{title}.m4a"
-                  audio = synthesize_smdl(smdl, swdl, main_bank, loops=1)
-                  audio.export(wav_path, format="wav")
-                  subprocess.run(["afconvert", "-f", "m4af", "-d", "aac", "-b", "128000", wav_path, m4a_path], check=True)
-                  os.remove(wav_path)
-                  print(f"Synthesized {m4a_path}")
+
+                  # Export MIDI and SF2 using skytemple_dse
+                  if hasattr(smdl, "to_midi"):
+                      smdl.to_midi().save(mid_path)
+                  elif hasattr(smdl_writer, "write_midi"):
+                      smdl_writer.write_midi(smdl, mid_path)
+
+                  if hasattr(swdl, "to_sf2"):
+                      swdl.to_sf2(main_bank).save(sf2_path)
+                  elif hasattr(swdl_writer, "write_sf2"):
+                      swdl_writer.write_sf2(swdl, main_bank, sf2_path)
+
+                  if os.path.exists(mid_path) and os.path.exists(sf2_path):
+                      subprocess.run(["fluidsynth", "-ni", "-F", wav_path, "-r", "44100", sf2_path, mid_path], check=True)
+                      subprocess.run(["afconvert", "-f", "m4af", "-d", "aac", "-b", "128000", wav_path, m4a_path], check=True)
+                      os.remove(wav_path)
+                      print(f"Synthesized {m4a_path}")
           EOF
           rm -rf RawSound
 
