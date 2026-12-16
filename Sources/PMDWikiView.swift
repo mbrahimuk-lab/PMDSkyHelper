@@ -370,6 +370,7 @@ struct WikiCrossLinksSection: View {
 }
 
 struct PMDWikiView: View {
+    @ObservedObject private var gameItems = SkyItemLibrary.shared
     @ObservedObject private var themeMgr = PMDThemeManager.shared
     @State private var selectedCategory: WikiCategory = .story
     @State private var searchText: String = ""
@@ -630,6 +631,7 @@ struct PMDWikiView: View {
 
     @ViewBuilder
     private func itemsListSection(t: PMDAppTheme) -> some View {
+        ItemImportButton(library: gameItems)
         ForEach(filteredItems) { item in
             Button {
                 navPath.append(.item(item))
@@ -826,7 +828,8 @@ struct PMDWikiView: View {
     }
 
     private var filteredItems: [WikiItemEntry] {
-        searchText.isEmpty ? PMDWikiDatabase.items : PMDWikiDatabase.items.filter {
+        let items = gameItems.entries + PMDWikiDatabase.items
+        return searchText.isEmpty ? items : items.filter {
             $0.name.localizedCaseInsensitiveContains(searchText) || $0.fullArticle.localizedCaseInsensitiveContains(searchText) || $0.category.localizedCaseInsensitiveContains(searchText)
         }
     }
@@ -946,7 +949,11 @@ struct WikiArticleDetailView: View {
 
         articleSection(title: "In-Depth Item Mechanics", icon: "bag.fill", bodyText: item.fullArticle, accent: t.gold)
         if !item.howToGet.isEmpty { articleSection(title: "Where to Find / Farm", icon: "mappin.and.ellipse", bodyText: item.howToGet, accent: t.accent) }
-        Link("Item sprites · Serebii", destination: URL(string: "https://www.serebii.net/dungeonsky/items.shtml")!)
+        if item.id.hasPrefix("sky-") {
+            Text("Imported from your European Sky game").font(.caption)
+        } else {
+            Link("Online sprite reference · Serebii", destination: URL(string: "https://www.serebii.net/dungeonsky/items.shtml")!)
+        }
         WikiCrossLinksSection(links: item.relatedLinks, onNavigate: onNavigate)
     }
 

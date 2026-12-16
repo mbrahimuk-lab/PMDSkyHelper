@@ -135,6 +135,7 @@ struct CachedPokemonPortrait: View {
 }
 
 struct CachedItemSpriteView: View {
+    @ObservedObject private var library = SkyItemLibrary.shared
     let spriteKey: String
     let tintColor: Color
     var size: CGFloat = 44
@@ -148,6 +149,10 @@ struct CachedItemSpriteView: View {
                        "friend_bow":"Garments", "golden_mask":"GoldenMask", "secret_slab":"SecretStoneplate",
                        "trawl_orb":"Orb", "cleanse_orb":"Orb", "gracidea":"Gracidea"]
         let file = spriteKey.hasSuffix("_seed") ? "Seeds" : (sprites[spriteKey] ?? spriteKey)
+        Group {
+        if let image = library.image(spriteKey) {
+            Image(uiImage: image).resizable().interpolation(.none).scaledToFit().padding(4)
+        } else {
         AsyncImage(url: URL(string: "https://www.serebii.net/dungeonsky/items/\(file).png")) { phase in
             switch phase {
             case .success(let image):
@@ -156,6 +161,8 @@ struct CachedItemSpriteView: View {
                 Image(systemName: "wifi.slash").accessibilityLabel("Sprite unavailable")
             default: ProgressView()
             }
+        }
+        }
         }
         .frame(width: size, height: size)
         .background(t.background.opacity(0.75))
