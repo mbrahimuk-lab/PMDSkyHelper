@@ -12,7 +12,7 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Generate High-Res Time Gear App Icon
+      - name: Generate High-Res Time Gear App Icon & Bundled 493 Pokédex
         run: |
           python3 -m pip install --break-system-packages pillow
           python3 Scripts/generate_icon.py
@@ -26,6 +26,7 @@ jobs:
 
       - name: Build Unsigned Archive
         run: |
+          set -o pipefail
           xcodebuild clean archive \
             -project PMDSkyHelper.xcodeproj \
             -scheme PMDSkyHelper \
@@ -34,7 +35,11 @@ jobs:
             -archivePath "$RUNNER_TEMP/PMDSkyHelper.xcarchive" \
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
-            CODE_SIGN_IDENTITY=""
+            CODE_SIGN_IDENTITY="" 2>&1 | tee "$RUNNER_TEMP/xcodebuild.log" || {
+              echo "=== COMPILER ERRORS ==="
+              grep -i "error:" "$RUNNER_TEMP/xcodebuild.log" || true
+              exit 1
+            }
 
       - name: Package Unsigned IPA
         run: |
@@ -48,4 +53,3 @@ jobs:
         with:
           name: PMDSkyHelper-unsigned-ipa
           path: ${{ runner.temp }}/PMDSkyHelper-unsigned.ipa
-
