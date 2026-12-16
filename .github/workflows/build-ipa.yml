@@ -12,7 +12,7 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Generate High-Res Time Gear App Icon & Bundled 493 Pokédex
+      - name: Generate Time Gear App Icon & Bundled 493 Pokédex
         run: |
           python3 -m pip install --break-system-packages pillow
           python3 Scripts/generate_icon.py
@@ -24,15 +24,15 @@ jobs:
       - name: Generate Xcode Project
         run: xcodegen generate
 
-      - name: Build Unsigned Release App
+      - name: Build Unsigned Archive
         run: |
           set -o pipefail
-          xcodebuild clean build \
+          xcodebuild clean archive \
             -project PMDSkyHelper.xcodeproj \
             -scheme PMDSkyHelper \
             -configuration Release \
             -destination 'generic/platform=iOS' \
-            -derivedDataPath "$RUNNER_TEMP/DerivedData" \
+            -archivePath "$RUNNER_TEMP/PMDSkyHelper.xcarchive" \
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGN_IDENTITY="" 2>&1 | tee "$RUNNER_TEMP/xcodebuild.log" || {
@@ -44,8 +44,7 @@ jobs:
       - name: Package Unsigned IPA
         run: |
           mkdir -p "$RUNNER_TEMP/Payload"
-          cp -r "$RUNNER_TEMP/DerivedData/Build/Products/Release-iphoneos/PMDSkyHelper.app" "$RUNNER_TEMP/Payload/"
-          rm -rf "$RUNNER_TEMP/Payload/PMDSkyHelper.app/PlugIns"
+          cp -r "$RUNNER_TEMP/PMDSkyHelper.xcarchive/Products/Applications/PMDSkyHelper.app" "$RUNNER_TEMP/Payload/"
           cd "$RUNNER_TEMP"
           zip -qry PMDSkyHelper-unsigned.ipa Payload
 

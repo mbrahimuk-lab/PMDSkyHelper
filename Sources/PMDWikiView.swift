@@ -133,7 +133,7 @@ struct PMDWikiDatabase {
     static let secretSlabIDs: Set<Int> = [150, 151, 243, 244, 245, 249, 250, 251, 380, 381, 385, 386, 491]
 
     static let pokedex: [BundledPokemonEntry] = {
-        if let url = Bundle.main.url(forResource: "pmd_pokedex_493", withExtension: "json", subdirectory: "Resources"),
+        if let url = Bundle.main.url(forResource: "pmd_pokedex_493", withExtension: "json"),
            let data = try? Data(contentsOf: url),
            let decoded = try? JSONDecoder().decode([BundledPokemonEntry].self, from: data),
            !decoded.isEmpty {
@@ -1002,3 +1002,4 @@ struct PokemonDetailSheet: View {
         }
     }
 }
+

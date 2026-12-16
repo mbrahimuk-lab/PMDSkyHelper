@@ -1,6 +1,6 @@
 ﻿import json, urllib.request, concurrent.futures, os
 
-os.makedirs("Resources", exist_ok=True)
+os.makedirs("Sources", exist_ok=True)
 
 # Fetch all 493 Gen 1-4 Pokemon species + types + base stats from PokeAPI CSV/JSON
 print("Fetching 493 Pokemon dataset...")
@@ -82,5 +82,6 @@ with concurrent.futures.ThreadPoolExecutor(max_workers=24) as ex:
 pokemon_list.sort(key=lambda x: x["id"])
 print(f"Bundled {len(pokemon_list)} Pokemon entries.")
 
-with open("Resources/pmd_pokedex_493.json", "w", encoding="utf-8") as f:
+with open("Sources/pmd_pokedex_493.json", "w", encoding="utf-8") as f:
     json.dump(pokemon_list, f, ensure_ascii=False)
+
