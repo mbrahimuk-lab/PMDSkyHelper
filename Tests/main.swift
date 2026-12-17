@@ -87,6 +87,39 @@ precondition(parsed3.logMessages[0].segments.first?.color == .cyan)
 precondition(parsed3.logMessages[1].plainText == "Krabby took 42 damage!")
 precondition(SkyPacket(pmd3.dropLast()) == nil)
 
+// PMD4 X-Ray + Rare Items + Secret Stairs + Monotonic Log Seq test
+var pmd4 = Data(repeating: 0, count: SkyPacket.pmd4Size)
+pmd4.replaceSubrange(0..<SkyPacket.pmd2Size, with: pmd2)
+pmd4[3] = 0x34 // 'PMD4'
+pmd4[288] = 1  // Sunny
+pmd4[289] = 3  // 3 blips
+pmd4[290] = 0x01 | 0x02 | (1 << 2) // Kecleon shop + Monster House + Secret Bazaar (hidden)
+pmd4[291] = 40; pmd4[292] = 18     // Secret Bazaar at (40, 18)
+pmd4[293] = 45; pmd4[300] = 22     // True stairs at (45, 22)
+pmd4[294] = 1                      // 1 log message
+pmd4[295] = 0x01                   // startsGroup
+pmd4[296] = 0x2A; pmd4[297] = 0x00 // logSeq = 42
+pmd4[298] = 0x84; pmd4[299] = 0x03 // windTurns = 900
+// Blip 0: hidden enemy Krabby (species 98) at (30, 14)
+pmd4[304] = (1 << 6) | 30; pmd4[305] = 14; pmd4[306] = 98; pmd4[307] = 0
+// Blip 1: visible rare Golden Seed (item 93) at (18, 12)
+pmd4[308] = (2 << 6) | 18; pmd4[309] = ((1 | 2) << 5) | 12; pmd4[310] = 93; pmd4[311] = 0
+// Blip 2: hidden shop Reviver Seed (item 73) at (35, 19)
+pmd4[312] = (2 << 6) | 35; pmd4[313] = ((2 | 4) << 5) | 19; pmd4[314] = 73; pmd4[315] = 0
+let msg4 = Array("[CS:C]Shinx[CR] picked up the [CS:I]Golden Seed[CR]!".utf8)
+pmd4.replaceSubrange(560..<(560 + msg4.count), with: msg4)
+let parsed4 = SkyPacket(pmd4)!
+precondition(parsed4.version == 4 && parsed4.weather == .sunny && parsed4.logSeq == 42)
+precondition(parsed4.minimap?.hasKecleonShop == true && parsed4.minimap?.hasMonsterHouse == true)
+precondition(parsed4.minimap?.hiddenStairsType == .secretBazaar && parsed4.minimap?.hiddenStairsX == 40 && parsed4.minimap?.hiddenStairsVisible == false)
+precondition(parsed4.minimap?.trueStairsX == 45 && parsed4.minimap?.trueStairsY == 22)
+precondition(parsed4.minimap?.visibleBlips(xray: false).count == 1)
+precondition(parsed4.minimap?.visibleBlips(xray: true).count == 3)
+precondition(parsed4.minimap?.blips[1].isRare == true && parsed4.minimap?.blips[1].detailID == 93)
+precondition(parsed4.minimap?.blips[2].isShop == true && parsed4.minimap?.blips[2].detailID == 73)
+precondition(parsed4.logMessages.first?.plainText == "Shinx picked up the Golden Seed!")
+precondition(SkyPacket(pmd4.dropLast()) == nil)
+
 // Independently generated with the public-domain wm.js implementation.
 for (region, seed, expected) in [
     (GameRegion.europe, 300000, "N@48&5QS&0TM&@7MR8H6#PWN3N81C4CKF1"),

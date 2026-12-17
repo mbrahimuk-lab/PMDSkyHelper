@@ -132,6 +132,7 @@ private final class SkyReceiver: ObservableObject {
     private var expiry: DispatchWorkItem?
     private var nextLogID = 1
     private var lastLogWindow: [String] = []
+    private var lastLogSeq: UInt16?
     private var lastDungeonFloor: (Int, Int)?
 
     var displayPacket: SkyPacket? { packet ?? lastSnapshot }
@@ -140,6 +141,7 @@ private final class SkyReceiver: ObservableObject {
     func clearLog() {
         logHistory.removeAll()
         lastLogWindow.removeAll()
+        lastLogSeq = nil
     }
 
     func start() {
@@ -176,19 +178,48 @@ private final class SkyReceiver: ObservableObject {
     }
 
     private func ingestPacket(_ next: SkyPacket) {
-        if lastDungeonFloor?.0 != next.dungeon || lastDungeonFloor?.1 != next.floor {
+        let floorChanged = (lastDungeonFloor?.0 != next.dungeon || lastDungeonFloor?.1 != next.floor)
+        if floorChanged {
             let info = PMDGameData.dungeons.first { $0.id == next.dungeon }
             let dName = info?.name ?? "Dungeon #\(next.dungeon)"
             let floorText = next.dungeon == 1 ? "B\(next.floor)F" : "\(next.floor)F"
             let banner = SkyLogMessage(rawText: "[CS:Q]Entered \(dName) \(floorText).[CR]", startsGroup: true)
             appendLog(banner)
             lastDungeonFloor = (next.dungeon, next.floor)
+            if next.logSeq == nil {
+                // Legacy PMD3 fallback: snapshot current ring window on floor change so stale
+                // messages from the previous floor never replay after going down stairs.
+                lastLogWindow = next.logMessages.map(\.rawText)
+                return
+            }
+        }
+
+        if let seq = next.logSeq {
+            // PMD4 per-floor monotonic sequence deduplication (zero floor-bleed, preserves repeats)
+            if let prevSeq = lastLogSeq {
+                let delta = Int(seq &- prevSeq)
+                if delta > 0 && delta < 32768 {
+                    let count = min(delta, next.logMessages.count)
+                    for msg in next.logMessages.suffix(count) {
+                        appendLog(msg)
+                    }
+                    lastLogSeq = seq
+                } else if delta >= 32768 {
+                    // 3DS restarted / sequence wrapped back
+                    lastLogSeq = seq
+                }
+            } else {
+                lastLogSeq = seq
+                for msg in next.logMessages {
+                    appendLog(msg)
+                }
+            }
+            return
         }
 
         if !next.logMessages.isEmpty {
             let incoming = next.logMessages.map(\.rawText)
             if incoming != lastLogWindow {
-                // Find longest suffix of lastLogWindow that matches a prefix of incoming
                 var overlap = 0
                 let maxCheck = min(lastLogWindow.count, incoming.count)
                 if maxCheck > 0 {
@@ -256,6 +287,9 @@ private final class SkyReceiver: ObservableObject {
     func stop(_ message: String = "Off") {
         disconnect()
         lastSnapshot = nil
+        lastLogSeq = nil
+        lastLogWindow.removeAll()
+        lastDungeonFloor = nil
         listener?.cancel()
         listener = nil
         active = false
@@ -674,6 +708,226 @@ private enum ExplorersChrome {
     }
 }
 
+private enum SkyWikiEntityResolver {
+    private static let builtInRareItemNames: [Int: String] = [
+        16: "Mobile Scarf",
+        24: "X-Ray Specs",
+        30: "Tight Belt",
+        53: "Friend Bow",
+        57: "Golden Mask",
+        58: "Amber Tear",
+        66: "Miracle Chest",
+        67: "Wonder Chest",
+        71: "Sitrus Berry",
+        73: "Reviver Seed",
+        75: "Doom Seed",
+        77: "Life Seed",
+        88: "Ginseng",
+        89: "Joy Seed",
+        93: "Golden Seed",
+        95: "Pure Seed",
+        96: "Violent Seed",
+        100: "Protein",
+        101: "Calcium",
+        102: "Iron",
+        103: "Nectar",
+        108: "Zinc",
+        119: "White Gummi",
+        120: "Red Gummi",
+        121: "Blue Gummi",
+        122: "Grass Gummi",
+        123: "Yellow Gummi",
+        124: "Clear Gummi",
+        125: "Orange Gummi",
+        126: "Pink Gummi",
+        127: "Brown Gummi",
+        128: "Sky Gummi",
+        129: "Gold Gummi",
+        130: "Green Gummi",
+        131: "Gray Gummi",
+        132: "Purple Gummi",
+        133: "Royal Gummi",
+        134: "Black Gummi",
+        135: "Silver Gummi",
+        136: "Wonder Gummi",
+        173: "Mystery Part",
+        174: "Secret Slab",
+        180: "Sky Gift",
+        182: "Key",
+        186: "Lost Loot",
+        362: "Link Box"
+    ]
+
+    private static let staticTerms: [(lower: String, canonical: String)] = {
+        var seen: [String: String] = [:]
+        func add(_ name: String) {
+            let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard trimmed.count >= 3 else { return }
+            let key = trimmed.lowercased()
+            if seen[key] == nil { seen[key] = trimmed }
+        }
+        for d in PMDWikiDatabase.dungeons { add(d.name) }
+        for b in PMDWikiDatabase.bosses { add(b.name) }
+        for i in PMDWikiDatabase.items { add(i.name) }
+        for p in PMDWikiDatabase.pokedex { add(p.name) }
+        return seen.map { ($0.key, $0.value) }.sorted { $0.lower.count > $1.lower.count }
+    }()
+
+    private static var cachedImportCount: Int = -1
+    private static var cachedAllTerms: [(lower: String, canonical: String)] = []
+
+    private static func allTerms() -> [(lower: String, canonical: String)] {
+        let imported = SkyItemLibrary.shared.entries
+        if imported.count == cachedImportCount && !cachedAllTerms.isEmpty {
+            return cachedAllTerms
+        }
+        var seen: [String: String] = [:]
+        for item in staticTerms { seen[item.lower] = item.canonical }
+        for entry in imported {
+            let trimmed = entry.name.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard trimmed.count >= 3 else { continue }
+            let key = trimmed.lowercased()
+            if seen[key] == nil { seen[key] = trimmed }
+        }
+        cachedImportCount = imported.count
+        cachedAllTerms = seen.map { ($0.key, $0.value) }.sorted { $0.lower.count > $1.lower.count }
+        return cachedAllTerms
+    }
+
+    static func resolveTarget(named query: String) -> WikiArticleTarget? {
+        let q = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !q.isEmpty else { return nil }
+        if let target = PMDWikiDatabase.resolveArticle(named: q) {
+            return target
+        }
+        if let imported = SkyItemLibrary.shared.entries.first(where: { $0.name.caseInsensitiveCompare(q) == .orderedSame }) {
+            return .item(imported)
+        }
+        return nil
+    }
+
+    static func resolveItem(itemID: Int) -> (name: String, target: WikiArticleTarget?) {
+        if let imported = SkyItemLibrary.shared.entries.first(where: { $0.id == "sky-\(itemID)" }) {
+            return (imported.name, .item(imported))
+        }
+        if let name = builtInRareItemNames[itemID] {
+            return (name, resolveTarget(named: name))
+        }
+        if (188...254).contains(itemID) {
+            return ("TM #\(itemID - 187)", nil)
+        }
+        if (364...399).contains(itemID) {
+            return ("Treasure Box", nil)
+        }
+        if (146...165).contains(itemID) {
+            return ("Evolution Item", nil)
+        }
+        if itemID >= 444 {
+            return ("Exclusive Item #\(itemID)", nil)
+        }
+        return ("Item #\(itemID)", nil)
+    }
+
+    static func resolveSpecies(speciesID: Int) -> (name: String, target: WikiArticleTarget?) {
+        let dex = SkySpeciesID.toNationalDex(speciesID)
+        if let poke = PMDWikiDatabase.pokedex.first(where: { $0.id == dex }) {
+            return (poke.name, .pokemon(poke))
+        }
+        return ("Pokémon #\(dex)", nil)
+    }
+
+    static func wikiURL(for query: String) -> URL? {
+        var comps = URLComponents()
+        comps.scheme = "pmdwiki"
+        comps.host = "article"
+        comps.queryItems = [URLQueryItem(name: "q", value: query)]
+        return comps.url
+    }
+
+    static func query(from url: URL) -> String? {
+        guard url.scheme == "pmdwiki" else { return nil }
+        return URLComponents(url: url, resolvingAgainstBaseURL: false)?
+            .queryItems?
+            .first(where: { $0.name == "q" })?
+            .value
+    }
+
+    private static func isWordChar(_ ch: Character) -> Bool {
+        ch.isLetter || ch.isNumber
+    }
+
+    static func linkedAttributedText(for message: SkyLogMessage) -> AttributedString {
+        let terms = allTerms()
+        var out = AttributedString()
+        for seg in message.segments {
+            let baseColor = ExplorersChrome.color(for: seg.color)
+            let raw = seg.text
+            let lower = raw.lowercased()
+            let chars = Array(raw)
+            let lowerChars = Array(lower)
+            var cursor = 0
+            var plainBuf = ""
+
+            func flushPlain() {
+                if !plainBuf.isEmpty {
+                    var part = AttributedString(plainBuf)
+                    part.foregroundColor = baseColor
+                    out.append(part)
+                    plainBuf = ""
+                }
+            }
+
+            while cursor < chars.count {
+                let prevIsWord = cursor > 0 && isWordChar(chars[cursor - 1])
+                var matchedCanonical: String? = nil
+                var matchedLen = 0
+
+                if !prevIsWord && isWordChar(chars[cursor]) {
+                    let remaining = lowerChars.count - cursor
+                    for term in terms {
+                        let tLen = term.lower.count
+                        if tLen > remaining { continue }
+                        let tChars = Array(term.lower)
+                        if tChars[0] != lowerChars[cursor] { continue }
+                        let end = cursor + tLen
+                        if end < lowerChars.count && isWordChar(lowerChars[end]) { continue }
+                        var eq = true
+                        for k in 1..<tLen {
+                            if lowerChars[cursor + k] != tChars[k] {
+                                eq = false
+                                break
+                            }
+                        }
+                        if eq {
+                            matchedCanonical = term.canonical
+                            matchedLen = tLen
+                            break
+                        }
+                    }
+                }
+
+                if let canonical = matchedCanonical, let url = wikiURL(for: canonical) {
+                    flushPlain()
+                    let matchedSlice = String(chars[cursor..<(cursor + matchedLen)])
+                    var linkPart = AttributedString(matchedSlice)
+                    linkPart.foregroundColor = (seg.color == .white)
+                        ? Color(red: 0.72, green: 0.94, blue: 1.0)
+                        : baseColor
+                    linkPart.underlineStyle = .single
+                    linkPart.link = url
+                    out.append(linkPart)
+                    cursor += matchedLen
+                } else {
+                    plainBuf.append(chars[cursor])
+                    cursor += 1
+                }
+            }
+            flushPlain()
+        }
+        return out
+    }
+}
+
 private struct ExplorersWindowModifier: ViewModifier {
     var cornerRadius: CGFloat = 10
     func body(content: Content) -> some View {
@@ -734,12 +988,13 @@ private struct ExplorersMessageLogBox: View {
     let entries: [LiveLogEntry]
     let isPreview: Bool
     let onClear: () -> Void
+    let onOpenWiki: (WikiArticleTarget) -> Void
 
     private static let previewEntries: [LiveLogEntry] = [
         LiveLogEntry(id: -1, message: SkyLogMessage(rawText: "[CS:Q]Entered Beach Cave B3F.[CR]", startsGroup: true)),
         LiveLogEntry(id: -2, message: SkyLogMessage(rawText: "[CS:C]Shinx[CR] used [CS:M]Spark[CR]!", startsGroup: true)),
         LiveLogEntry(id: -3, message: SkyLogMessage(rawText: "[CS:N]Krabby[CR] took 42 damage! It's super effective!", startsGroup: false)),
-        LiveLogEntry(id: -4, message: SkyLogMessage(rawText: "[CS:C]Skitty[CR] picked up the [CS:I]Oran Berry[CR].", startsGroup: true))
+        LiveLogEntry(id: -4, message: SkyLogMessage(rawText: "[CS:C]Skitty[CR] picked up the [CS:I]Golden Seed[CR] and [CS:I]Oran Berry[CR].", startsGroup: true))
     ]
 
     var body: some View {
@@ -753,6 +1008,11 @@ private struct ExplorersMessageLogBox: View {
                     .font(.system(size: 10, weight: .heavy, design: .rounded))
                     .tracking(0.8)
                     .foregroundColor(ExplorersChrome.goldAccent)
+                if !shown.isEmpty {
+                    Text("· Tap names for Wiki")
+                        .font(.system(size: 9, weight: .semibold))
+                        .foregroundColor(ExplorersChrome.outerBorder.opacity(0.85))
+                }
                 Spacer()
                 if !entries.isEmpty {
                     Text("\(entries.count)")
@@ -799,8 +1059,9 @@ private struct ExplorersMessageLogBox: View {
                                         .frame(height: 1)
                                         .padding(.vertical, 2)
                                 }
-                                ExplorersChrome.styledText(for: item.message)
+                                Text(SkyWikiEntityResolver.linkedAttributedText(for: item.message))
                                     .font(.system(size: 12.5, weight: .semibold, design: .rounded))
+                                    .tint(ExplorersChrome.goldAccent)
                                     .shadow(color: .black.opacity(0.85), radius: 0.8, x: 0.8, y: 1)
                                     .fixedSize(horizontal: false, vertical: true)
                                     .id(item.id)
@@ -810,6 +1071,14 @@ private struct ExplorersMessageLogBox: View {
                         .padding(.vertical, 7)
                     }
                     .frame(height: 126)
+                    .environment(\.openURL, OpenURLAction { url in
+                        if let q = SkyWikiEntityResolver.query(from: url),
+                           let target = SkyWikiEntityResolver.resolveTarget(named: q) {
+                            onOpenWiki(target)
+                            return .handled
+                        }
+                        return .systemAction
+                    })
                     .onChange(of: shown.last?.id) { lastID in
                         if let lastID {
                             withAnimation(.easeOut(duration: 0.18)) {
@@ -824,6 +1093,238 @@ private struct ExplorersMessageLogBox: View {
     }
 }
 
+private enum ExplorersMapRenderer {
+    static func makePreviewMap(dungeonID: Int, floor: Int) -> SkyLiveMinimap {
+        var bits = [UInt8](repeating: 0, count: SkyLiveMinimap.byteCount)
+        func setRect(x0: Int, y0: Int, x1: Int, y1: Int) {
+            for y in y0...y1 {
+                for x in x0...x1 {
+                    let idx = y * SkyLiveMinimap.width + x
+                    bits[idx >> 3] |= (UInt8(1) << (idx & 7))
+                }
+            }
+        }
+        // Three explored rooms + hallways
+        setRect(x0: 7, y0: 6, x1: 18, y1: 15)
+        setRect(x0: 18, y0: 10, x1: 27, y1: 11)
+        setRect(x0: 27, y0: 8, x1: 37, y1: 18)
+        setRect(x0: 13, y0: 15, x1: 14, y1: 22)
+        setRect(x0: 10, y0: 21, x1: 22, y1: 26)
+        let shift = (dungeonID + floor) % 3
+        let blips: [SkyMapBlip] = [
+            SkyMapBlip(kind: .ally, x: 11 + shift, y: 11, isVisible: true, detailID: 300),
+            SkyMapBlip(kind: .enemy, x: 31, y: 12, isVisible: true, detailID: 98),
+            SkyMapBlip(kind: .enemy, x: 18, y: 24, isVisible: true, detailID: 422),
+            SkyMapBlip(kind: .enemy, x: 46, y: 9, isVisible: false, detailID: 222),
+            SkyMapBlip(kind: .enemy, x: 44, y: 22, isVisible: false, detailID: 140),
+            SkyMapBlip(kind: .item, x: 29, y: 15, isVisible: true, isRare: false, detailID: 70),
+            SkyMapBlip(kind: .item, x: 15, y: 23, isVisible: true, isRare: true, detailID: 93),
+            SkyMapBlip(kind: .item, x: 48, y: 14, isVisible: false, isRare: true, detailID: 73),
+            SkyMapBlip(kind: .trap, x: 34, y: 16, isVisible: true, detailID: 1)
+        ]
+        return SkyLiveMinimap(
+            exploredBits: Data(bits),
+            playerX: 12 + shift,
+            playerY: 10,
+            stairsX: nil,
+            stairsY: nil,
+            blips: blips,
+            trueStairsX: 47,
+            trueStairsY: 24,
+            hiddenStairsType: .secretBazaar,
+            hiddenStairsX: 43,
+            hiddenStairsY: 12,
+            hiddenStairsVisible: false,
+            hasKecleonShop: true,
+            hasMonsterHouse: false
+        )
+    }
+
+    static func sparklePath(center: CGPoint, outer: CGFloat, inner: CGFloat) -> Path {
+        var p = Path()
+        for i in 0..<8 {
+            let angle = CGFloat(i) * (.pi / 4.0) - (.pi / 2.0)
+            let rad = (i % 2 == 0) ? outer : inner
+            let pt = CGPoint(x: center.x + cos(angle) * rad, y: center.y + sin(angle) * rad)
+            if i == 0 { p.move(to: pt) } else { p.addLine(to: pt) }
+        }
+        p.closeSubpath()
+        return p
+    }
+
+    static func drawLiveMinimap(
+        gc: GraphicsContext,
+        size: CGSize,
+        map: SkyLiveMinimap,
+        xray: Bool,
+        pulse: Double,
+        padTop: CGFloat = 28,
+        padBottom: CGFloat = 28
+    ) {
+        let padX: CGFloat = 10
+        let usableW = max(size.width - padX * 2, 56)
+        let usableH = max(size.height - padTop - padBottom, 32)
+        let cell = min(usableW / CGFloat(SkyLiveMinimap.width), usableH / CGFloat(SkyLiveMinimap.height))
+        let mapW = cell * CGFloat(SkyLiveMinimap.width)
+        let mapH = cell * CGFloat(SkyLiveMinimap.height)
+        let originX = (size.width - mapW) * 0.5
+        let originY = padTop + (usableH - mapH) * 0.5
+
+        // Frame border (subtle cyan, glowing violet-gold tint when X-Ray Specs active)
+        let frameRect = CGRect(x: originX - 2, y: originY - 2, width: mapW + 4, height: mapH + 4)
+        gc.stroke(
+            Path(roundedRect: frameRect, cornerRadius: 3),
+            with: .color(xray ? ExplorersChrome.goldAccent.opacity(0.42) : ExplorersChrome.outerBorder.opacity(0.20)),
+            lineWidth: xray ? 1.1 : 0.8
+        )
+
+        // Authentic Explorers of Sky explored cyan rooms & corridors with crisp wall edges
+        for y in 0..<SkyLiveMinimap.height {
+            for x in 0..<SkyLiveMinimap.width {
+                if map.isExplored(x: x, y: y) {
+                    let rx = originX + CGFloat(x) * cell
+                    let ry = originY + CGFloat(y) * cell
+                    let rect = CGRect(x: rx, y: ry, width: cell + 0.25, height: cell + 0.25)
+                    gc.fill(Path(rect), with: .color(ExplorersChrome.mapFloor.opacity(0.72)))
+
+                    let edgeStroke = ExplorersChrome.mapEdge.opacity(0.95)
+                    if !map.isExplored(x: x, y: y - 1) {
+                        gc.fill(Path(CGRect(x: rx, y: ry, width: cell + 0.25, height: 1.0)), with: .color(edgeStroke))
+                    }
+                    if !map.isExplored(x: x, y: y + 1) {
+                        gc.fill(Path(CGRect(x: rx, y: ry + cell - 0.8, width: cell + 0.25, height: 1.0)), with: .color(edgeStroke))
+                    }
+                    if !map.isExplored(x: x - 1, y: y) {
+                        gc.fill(Path(CGRect(x: rx, y: ry, width: 1.0, height: cell + 0.25)), with: .color(edgeStroke))
+                    }
+                    if !map.isExplored(x: x + 1, y: y) {
+                        gc.fill(Path(CGRect(x: rx + cell - 0.8, y: ry, width: 1.0, height: cell + 0.25)), with: .color(edgeStroke))
+                    }
+                }
+            }
+        }
+
+        // Regular Stairs (discovered, or unvisited revealed via X-Ray Specs)
+        if let sx = map.stairsX, let sy = map.stairsY {
+            let sSize = max(cell * 1.45, 6.5)
+            let cx = originX + (CGFloat(sx) + 0.5) * cell
+            let cy = originY + (CGFloat(sy) + 0.5) * cell
+            let sRect = CGRect(x: cx - sSize * 0.5, y: cy - sSize * 0.5, width: sSize, height: sSize)
+            gc.fill(Path(sRect), with: .color(Color(red: 0.05, green: 0.20, blue: 0.45)))
+            gc.stroke(Path(sRect), with: .color(Color.cyan), lineWidth: 1.8)
+        } else if xray, let tsx = map.trueStairsX, let tsy = map.trueStairsY {
+            let sSize = max(cell * 1.55, 7.0)
+            let cx = originX + (CGFloat(tsx) + 0.5) * cell
+            let cy = originY + (CGFloat(tsy) + 0.5) * cell
+            let halo = sSize * CGFloat(1.0 + 0.55 * pulse)
+            let hRect = CGRect(x: cx - halo * 0.5, y: cy - halo * 0.5, width: halo, height: halo)
+            gc.stroke(Path(hRect), with: .color(Color.cyan.opacity(0.25 + 0.55 * (1.0 - pulse))), lineWidth: 1.2)
+            let sRect = CGRect(x: cx - sSize * 0.5, y: cy - sSize * 0.5, width: sSize, height: sSize)
+            gc.fill(Path(sRect), with: .color(Color.cyan.opacity(0.22)))
+            gc.stroke(Path(sRect), with: .color(Color.cyan), style: StrokeStyle(lineWidth: 1.6, dash: [2.5, 1.5]))
+        }
+
+        // Sparkling Secret Stairs (Secret Bazaar / Secret Room)
+        if map.hiddenStairsType != .none,
+           (xray || map.hiddenStairsVisible),
+           let hx = map.hiddenStairsX,
+           let hy = map.hiddenStairsY {
+            let cx = originX + (CGFloat(hx) + 0.5) * cell
+            let cy = originY + (CGFloat(hy) + 0.5) * cell
+            let center = CGPoint(x: cx, y: cy)
+            let haloR = max(cell * 1.6, 7.5) * CGFloat(0.85 + 0.55 * pulse)
+            let haloRect = CGRect(x: cx - haloR, y: cy - haloR, width: haloR * 2, height: haloR * 2)
+            gc.fill(Path(ellipseIn: haloRect), with: .color(Color(red: 0.92, green: 0.45, blue: 1.0).opacity(0.22 + 0.25 * (1.0 - pulse))))
+            gc.stroke(Path(ellipseIn: haloRect), with: .color(ExplorersChrome.goldAccent.opacity(0.35 + 0.65 * pulse)), lineWidth: 1.3)
+
+            let starOuter = max(cell * 1.35, 6.2) * CGFloat(0.85 + 0.25 * pulse)
+            let starInner = starOuter * 0.36
+            let star = sparklePath(center: center, outer: starOuter, inner: starInner)
+            gc.fill(star, with: .color(pulse > 0.5 ? ExplorersChrome.goldAccent : Color(red: 0.95, green: 0.62, blue: 1.0)))
+            gc.stroke(star, with: .color(.white), lineWidth: 0.9)
+        }
+
+        // Blips (filtered by visibility unless X-Ray Specs is ON)
+        let activeBlips = map.visibleBlips(xray: xray)
+        for blip in activeBlips {
+            let cx = originX + (CGFloat(blip.x) + 0.5) * cell
+            let cy = originY + (CGFloat(blip.y) + 0.5) * cell
+            let center = CGPoint(x: cx, y: cy)
+
+            switch blip.kind {
+            case .trap:
+                let r = max(cell * 0.52, 2.3)
+                var xp = Path()
+                xp.move(to: CGPoint(x: cx - r, y: cy - r))
+                xp.addLine(to: CGPoint(x: cx + r, y: cy + r))
+                xp.move(to: CGPoint(x: cx + r, y: cy - r))
+                xp.addLine(to: CGPoint(x: cx - r, y: cy + r))
+                let alpha = blip.isVisible ? 0.95 : 0.45
+                gc.stroke(xp, with: .color(Color(red: 1.0, green: 0.45, blue: 0.95).opacity(alpha)), lineWidth: 1.2)
+
+            case .item:
+                if blip.isRare || blip.isShop {
+                    // Sparkling / blinking rare item star + golden/emerald pulse halo!
+                    let haloR = max(cell * 1.25, 5.5) * CGFloat(0.85 + 0.55 * pulse)
+                    let haloRect = CGRect(x: cx - haloR, y: cy - haloR, width: haloR * 2, height: haloR * 2)
+                    let auraColor = blip.isShop ? Color(red: 0.30, green: 1.0, blue: 0.62) : ExplorersChrome.goldAccent
+                    gc.fill(Path(ellipseIn: haloRect), with: .color(auraColor.opacity(0.18 + 0.25 * (1.0 - pulse))))
+                    gc.stroke(Path(ellipseIn: haloRect), with: .color(auraColor.opacity(0.35 + 0.65 * pulse)), lineWidth: 1.1)
+
+                    let outer = max(cell * 1.05, 4.8) * CGFloat(0.85 + 0.25 * pulse)
+                    let star = sparklePath(center: center, outer: outer, inner: outer * 0.35)
+                    gc.fill(star, with: .color(pulse > 0.45 ? .white : auraColor))
+                    gc.stroke(star, with: .color(auraColor), lineWidth: 0.9)
+                } else {
+                    let r = max(cell * 0.52, 2.3)
+                    if blip.isVisible {
+                        let rect = CGRect(x: cx - r, y: cy - r, width: r * 2, height: r * 2)
+                        gc.fill(Path(ellipseIn: rect), with: .color(.cyan))
+                    } else {
+                        // Unexplored X-Ray item diamond
+                        var d = Path()
+                        d.move(to: CGPoint(x: cx, y: cy - r * 1.15))
+                        d.addLine(to: CGPoint(x: cx + r * 1.15, y: cy))
+                        d.addLine(to: CGPoint(x: cx, y: cy + r * 1.15))
+                        d.addLine(to: CGPoint(x: cx - r * 1.15, y: cy))
+                        d.closeSubpath()
+                        gc.fill(d, with: .color(Color.cyan.opacity(0.85)))
+                        gc.stroke(d, with: .color(.white.opacity(0.75)), lineWidth: 0.6)
+                    }
+                }
+
+            case .ally:
+                let r = max(cell * 0.65, 2.8)
+                let rect = CGRect(x: cx - r, y: cy - r, width: r * 2, height: r * 2)
+                gc.fill(Path(ellipseIn: rect), with: .color(ExplorersChrome.hpYellow))
+                gc.stroke(Path(ellipseIn: rect), with: .color(.black.opacity(0.8)), lineWidth: 0.7)
+
+            case .enemy:
+                let r = max(cell * 0.68, 3.0)
+                if !blip.isVisible {
+                    // X-Ray unexplored foe sonar ring
+                    let ringR = r * CGFloat(1.35 + 0.35 * pulse)
+                    let ringRect = CGRect(x: cx - ringR, y: cy - ringR, width: ringR * 2, height: ringR * 2)
+                    gc.stroke(Path(ellipseIn: ringRect), with: .color(ExplorersChrome.hpRed.opacity(0.45 + 0.4 * pulse)), lineWidth: 0.9)
+                }
+                let rect = CGRect(x: cx - r, y: cy - r, width: r * 2, height: r * 2)
+                gc.fill(Path(ellipseIn: rect), with: .color(ExplorersChrome.hpRed))
+                gc.stroke(Path(ellipseIn: rect), with: .color(blip.isRare ? ExplorersChrome.goldAccent : .white.opacity(0.85)), lineWidth: blip.isRare ? 1.3 : 0.65)
+            }
+        }
+
+        // Classic DS Team Leader bright white/gold square
+        if let px = map.playerX, let py = map.playerY {
+            let cx = originX + (CGFloat(px) + 0.5) * cell
+            let cy = originY + (CGFloat(py) + 0.5) * cell
+            let r = max(cell * 0.9, 3.6)
+            let pRect = CGRect(x: cx - r, y: cy - r, width: r * 2, height: r * 2)
+            gc.fill(Path(pRect), with: .color(.white))
+            gc.stroke(Path(pRect), with: .color(ExplorersChrome.goldAccent), lineWidth: 1.3)
+        }
+    }
+}
+
 private struct DungeonMiniMapView: View {
     let context: SkyLiveContext
     let frameCount: UInt32?
@@ -832,11 +1333,17 @@ private struct DungeonMiniMapView: View {
     let leader: SkyLivePartyMember?
     let weather: SkyWeather
     let windTurns: Int?
+    @Binding var xrayEnabled: Bool
+    let onExpand: () -> Void
 
     var body: some View {
         let palette = DungeonBiomePalette.forDungeon(name: context.name, id: context.dungeonID)
-        let enemyCount = liveMap?.blips.filter { $0.kind == .enemy }.count ?? 0
-        let itemCount = liveMap?.blips.filter { $0.kind == .item }.count ?? 0
+        let shownBlips = liveMap?.visibleBlips(xray: xrayEnabled) ?? []
+        let enemyCount = shownBlips.filter { $0.kind == .enemy }.count
+        let itemCount = shownBlips.filter { $0.kind == .item }.count
+        let rareCount = shownBlips.filter { $0.kind == .item && ($0.isRare || $0.isShop) }.count
+        let showSecretStairs = (liveMap?.hiddenStairsType ?? .none) != .none && (xrayEnabled || (liveMap?.hiddenStairsVisible == true))
+        let shouldAnimate = rareCount > 0 || showSecretStairs || xrayEnabled
 
         VStack(spacing: 0) {
             // Authentic Explorers of Sky Top-Screen Status Bar
@@ -887,21 +1394,75 @@ private struct DungeonMiniMapView: View {
                 .fill(ExplorersChrome.outerBorder.opacity(0.5))
                 .frame(height: 1)
 
-            // Authentic DS Top-Screen Translucent Map Canvas
+            // Authentic DS Top-Screen Translucent Map Canvas (Tap to open Full-Screen Landscape!)
             ZStack {
                 ExplorersChrome.mapBackdrop
 
-                Canvas { gc, size in
+                Group {
                     if let liveMap {
-                        drawLiveMinimap(gc: gc, size: size, map: liveMap)
+                        TimelineView(.animation(minimumInterval: 0.08, paused: !shouldAnimate)) { timeline in
+                            let t = timeline.date.timeIntervalSinceReferenceDate
+                            let pulse = 0.5 + 0.5 * sin(t * 5.2)
+                            Canvas { gc, size in
+                                ExplorersMapRenderer.drawLiveMinimap(
+                                    gc: gc,
+                                    size: size,
+                                    map: liveMap,
+                                    xray: xrayEnabled,
+                                    pulse: pulse,
+                                    padTop: 28,
+                                    padBottom: 26
+                                )
+                            }
+                        }
                     } else {
-                        drawDungeonSchematic(gc: gc, size: size, palette: palette)
+                        Canvas { gc, size in
+                            drawDungeonSchematic(gc: gc, size: size, palette: palette)
+                        }
                     }
                 }
+                .contentShape(Rectangle())
+                .onTapGesture { onExpand() }
 
                 VStack {
-                    HStack(spacing: 6) {
-                        if weather != .clear {
+                    HStack(spacing: 5) {
+                        // X-Ray Specs Toggle Button
+                        Button {
+                            withAnimation(.easeInOut(duration: 0.16)) {
+                                xrayEnabled.toggle()
+                            }
+                        } label: {
+                            HStack(spacing: 3) {
+                                Image(systemName: xrayEnabled ? "eye.fill" : "eye.slash")
+                                    .font(.system(size: 9.5, weight: .bold))
+                                Text("X-Ray")
+                                    .font(.system(size: 9.5, weight: .heavy))
+                            }
+                            .foregroundColor(xrayEnabled ? .black : .white.opacity(0.9))
+                            .padding(.horizontal, 7)
+                            .padding(.vertical, 3.5)
+                            .background(
+                                xrayEnabled ? ExplorersChrome.goldAccent : Color.black.opacity(0.68),
+                                in: Capsule()
+                            )
+                            .overlay(
+                                Capsule().stroke(
+                                    xrayEnabled ? Color.white.opacity(0.9) : ExplorersChrome.outerBorder.opacity(0.55),
+                                    lineWidth: 0.9
+                                )
+                            )
+                        }
+                        .buttonStyle(.plain)
+
+                        if showSecretStairs, let hst = liveMap?.hiddenStairsType {
+                            Label(hst.label, systemImage: "sparkles")
+                                .font(.system(size: 9, weight: .heavy))
+                                .foregroundColor(Color(red: 0.98, green: 0.72, blue: 1.0))
+                                .padding(.horizontal, 6)
+                                .padding(.vertical, 3)
+                                .background(Color.purple.opacity(0.55), in: Capsule())
+                                .overlay(Capsule().stroke(ExplorersChrome.goldAccent.opacity(0.8), lineWidth: 0.8))
+                        } else if weather != .clear {
                             Label(weather.label, systemImage: weather.symbolName)
                                 .font(.system(size: 9.5, weight: .bold))
                                 .foregroundColor(ExplorersChrome.goldAccent)
@@ -909,6 +1470,7 @@ private struct DungeonMiniMapView: View {
                                 .padding(.vertical, 3)
                                 .background(Color.black.opacity(0.65), in: Capsule())
                         }
+
                         if let wind = windTurns, wind > 0 && wind <= 250 {
                             Label("Wind \(wind)", systemImage: "wind")
                                 .font(.system(size: 9.5, weight: .bold).monospacedDigit())
@@ -917,50 +1479,72 @@ private struct DungeonMiniMapView: View {
                                 .padding(.vertical, 3)
                                 .background(Color.black.opacity(0.7), in: Capsule())
                         }
+
                         Spacer()
+
                         HStack(spacing: 4) {
                             Circle()
                                 .fill(badge.color)
-                                .frame(width: 6, height: 6)
+                                .frame(width: 5.5, height: 5.5)
                             Text(badge.label)
-                                .font(.system(size: 9.5, weight: .heavy))
+                                .font(.system(size: 9, weight: .heavy))
                                 .foregroundColor(.white)
                             if let frameCount {
                                 Text("V\(frameCount)")
-                                    .font(.system(size: 9, weight: .medium).monospacedDigit())
-                                    .foregroundColor(.white.opacity(0.75))
+                                    .font(.system(size: 8.5, weight: .medium).monospacedDigit())
+                                    .foregroundColor(.white.opacity(0.72))
                             }
                         }
                         .padding(.horizontal, 6)
                         .padding(.vertical, 3)
                         .background(Color.black.opacity(0.65), in: Capsule())
+
+                        Button(action: onExpand) {
+                            Image(systemName: "arrow.up.left.and.arrow.down.right")
+                                .font(.system(size: 9.5, weight: .bold))
+                                .foregroundColor(.white)
+                                .padding(5)
+                                .background(Color.black.opacity(0.68), in: Circle())
+                                .overlay(Circle().stroke(ExplorersChrome.outerBorder.opacity(0.6), lineWidth: 0.8))
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("Expand map to full-screen landscape")
                     }
 
                     Spacer()
 
                     HStack(spacing: 6) {
-                        HStack(spacing: 7) {
+                        HStack(spacing: 6) {
                             legendDot(color: .white, label: "You")
                             legendDot(color: ExplorersChrome.hpYellow, label: "Ally")
                             legendDot(color: ExplorersChrome.hpRed, label: enemyCount > 0 ? "Foe \(enemyCount)" : "Foe")
                             legendDot(color: .cyan, label: itemCount > 0 ? "Item \(itemCount)" : "Item")
+                            if rareCount > 0 {
+                                HStack(spacing: 2) {
+                                    Image(systemName: "sparkle")
+                                        .font(.system(size: 7.5, weight: .black))
+                                        .foregroundColor(ExplorersChrome.goldAccent)
+                                    Text("Rare \(rareCount)")
+                                        .foregroundColor(ExplorersChrome.goldAccent)
+                                }
+                            }
                             legendSquare(color: ExplorersChrome.mapEdge, label: "Stairs")
                         }
-                        .font(.system(size: 9.5, weight: .bold))
+                        .font(.system(size: 9, weight: .bold))
                         .padding(.horizontal, 7)
                         .padding(.vertical, 3.5)
-                        .background(Color.black.opacity(0.68), in: RoundedRectangle(cornerRadius: 6))
+                        .background(Color.black.opacity(0.72), in: RoundedRectangle(cornerRadius: 6))
 
                         Spacer()
                     }
                 }
                 .padding(7)
             }
-            .frame(height: 186)
+            .frame(height: 194)
         }
         .clipShape(RoundedRectangle(cornerRadius: 10))
         .explorersWindow(cornerRadius: 10)
-        .accessibilityElement(children: .combine)
+        .accessibilityElement(children: .contain)
         .accessibilityLabel("\(context.name), \(context.floorLabel), \(badge.label)")
     }
 
@@ -975,100 +1559,6 @@ private struct DungeonMiniMapView: View {
         HStack(spacing: 3) {
             Rectangle().stroke(color, lineWidth: 1.3).frame(width: 6, height: 6)
             Text(label).foregroundColor(.white.opacity(0.9))
-        }
-    }
-
-    private func drawLiveMinimap(gc: GraphicsContext, size: CGSize, map: SkyLiveMinimap) {
-        let padX: CGFloat = 10
-        let padTop: CGFloat = 24
-        let padBottom: CGFloat = 26
-        let usableW = max(size.width - padX * 2, 56)
-        let usableH = max(size.height - padTop - padBottom, 32)
-        let cell = min(usableW / CGFloat(SkyLiveMinimap.width), usableH / CGFloat(SkyLiveMinimap.height))
-        let mapW = cell * CGFloat(SkyLiveMinimap.width)
-        let mapH = cell * CGFloat(SkyLiveMinimap.height)
-        let originX = (size.width - mapW) * 0.5
-        let originY = padTop + (usableH - mapH) * 0.5
-
-        // Subtle pixel grid
-        let frameRect = CGRect(x: originX - 2, y: originY - 2, width: mapW + 4, height: mapH + 4)
-        gc.stroke(Path(roundedRect: frameRect, cornerRadius: 3), with: .color(ExplorersChrome.outerBorder.opacity(0.18)), lineWidth: 0.8)
-
-        // Authentic Explorers of Sky explored cyan rooms & corridors with crisp outer room rim
-        for y in 0..<SkyLiveMinimap.height {
-            for x in 0..<SkyLiveMinimap.width {
-                if map.isExplored(x: x, y: y) {
-                    let rx = originX + CGFloat(x) * cell
-                    let ry = originY + CGFloat(y) * cell
-                    let rect = CGRect(x: rx, y: ry, width: cell + 0.25, height: cell + 0.25)
-                    gc.fill(Path(rect), with: .color(ExplorersChrome.mapFloor.opacity(0.72)))
-
-                    // Draw crisp Explorers-style bright cyan outline on edges bordering walls
-                    let edgeStroke = ExplorersChrome.mapEdge.opacity(0.95)
-                    if !map.isExplored(x: x, y: y - 1) {
-                        gc.fill(Path(CGRect(x: rx, y: ry, width: cell + 0.25, height: 1.0)), with: .color(edgeStroke))
-                    }
-                    if !map.isExplored(x: x, y: y + 1) {
-                        gc.fill(Path(CGRect(x: rx, y: ry + cell - 0.8, width: cell + 0.25, height: 1.0)), with: .color(edgeStroke))
-                    }
-                    if !map.isExplored(x: x - 1, y: y) {
-                        gc.fill(Path(CGRect(x: rx, y: ry, width: 1.0, height: cell + 0.25)), with: .color(edgeStroke))
-                    }
-                    if !map.isExplored(x: x + 1, y: y) {
-                        gc.fill(Path(CGRect(x: rx + cell - 0.8, y: ry, width: 1.0, height: cell + 0.25)), with: .color(edgeStroke))
-                    }
-                }
-            }
-        }
-
-        // Classic DS hollow cyan Stairs square
-        if let sx = map.stairsX, let sy = map.stairsY {
-            let sSize = max(cell * 1.45, 6.0)
-            let cx = originX + (CGFloat(sx) + 0.5) * cell
-            let cy = originY + (CGFloat(sy) + 0.5) * cell
-            let sRect = CGRect(x: cx - sSize * 0.5, y: cy - sSize * 0.5, width: sSize, height: sSize)
-            gc.fill(Path(sRect), with: .color(Color(red: 0.05, green: 0.20, blue: 0.45)))
-            gc.stroke(Path(sRect), with: .color(Color.cyan), lineWidth: 1.8)
-        }
-
-        // Live ground items (cyan dots), traps (magenta X), allies (yellow dots), enemies (red dots)
-        for blip in map.blips {
-            let cx = originX + (CGFloat(blip.x) + 0.5) * cell
-            let cy = originY + (CGFloat(blip.y) + 0.5) * cell
-            switch blip.kind {
-            case .item:
-                let r = max(cell * 0.52, 2.3)
-                let rect = CGRect(x: cx - r, y: cy - r, width: r * 2, height: r * 2)
-                gc.fill(Path(ellipseIn: rect), with: .color(.cyan))
-            case .trap:
-                let r = max(cell * 0.55, 2.5)
-                var xp = Path()
-                xp.move(to: CGPoint(x: cx - r, y: cy - r))
-                xp.addLine(to: CGPoint(x: cx + r, y: cy + r))
-                xp.move(to: CGPoint(x: cx + r, y: cy - r))
-                xp.addLine(to: CGPoint(x: cx - r, y: cy + r))
-                gc.stroke(xp, with: .color(Color(red: 1.0, green: 0.45, blue: 0.95)), lineWidth: 1.2)
-            case .ally:
-                let r = max(cell * 0.65, 2.8)
-                let rect = CGRect(x: cx - r, y: cy - r, width: r * 2, height: r * 2)
-                gc.fill(Path(ellipseIn: rect), with: .color(ExplorersChrome.hpYellow))
-                gc.stroke(Path(ellipseIn: rect), with: .color(.black.opacity(0.8)), lineWidth: 0.7)
-            case .enemy:
-                let r = max(cell * 0.68, 3.0)
-                let rect = CGRect(x: cx - r, y: cy - r, width: r * 2, height: r * 2)
-                gc.fill(Path(ellipseIn: rect), with: .color(ExplorersChrome.hpRed))
-                gc.stroke(Path(ellipseIn: rect), with: .color(.white.opacity(0.85)), lineWidth: 0.65)
-            }
-        }
-
-        // Classic DS Team Leader bright white/gold diamond square
-        if let px = map.playerX, let py = map.playerY {
-            let cx = originX + (CGFloat(px) + 0.5) * cell
-            let cy = originY + (CGFloat(py) + 0.5) * cell
-            let r = max(cell * 0.9, 3.6)
-            let pRect = CGRect(x: cx - r, y: cy - r, width: r * 2, height: r * 2)
-            gc.fill(Path(pRect), with: .color(.white))
-            gc.stroke(Path(pRect), with: .color(ExplorersChrome.goldAccent), lineWidth: 1.3)
         }
     }
 
@@ -1319,6 +1809,386 @@ private struct LiveWikiModalSheet: View {
     }
 }
 
+private struct LandscapeDungeonMapModal: View {
+    let context: SkyLiveContext
+    let frameCount: UInt32?
+    let badge: LiveSignalBadge
+    let liveMap: SkyLiveMinimap?
+    let leader: SkyLivePartyMember?
+    let weather: SkyWeather
+    let windTurns: Int?
+    @Binding var xrayEnabled: Bool
+
+    @Environment(\.dismiss) private var dismiss
+    @State private var modalWikiTarget: WikiArticleTarget?
+    @State private var zoomScale: CGFloat = 1.0
+    @State private var lastZoomScale: CGFloat = 1.0
+    @State private var panOffset: CGSize = .zero
+    @State private var lastPanOffset: CGSize = .zero
+
+    private struct RadarChip: Identifiable {
+        let id: String
+        let label: String
+        let icon: String
+        let color: Color
+        let target: WikiArticleTarget?
+    }
+
+    private func rareAndFoeChips(map: SkyLiveMinimap) -> [RadarChip] {
+        var chips: [RadarChip] = []
+        let blips = map.visibleBlips(xray: xrayEnabled)
+
+        if map.hiddenStairsType != .none && (xrayEnabled || map.hiddenStairsVisible) {
+            chips.append(RadarChip(
+                id: "secret_stairs",
+                label: map.hiddenStairsType.label,
+                icon: "sparkles",
+                color: Color(red: 0.96, green: 0.65, blue: 1.0),
+                target: nil
+            ))
+        }
+        if xrayEnabled && map.hasKecleonShop {
+            chips.append(RadarChip(
+                id: "kecleon_shop",
+                label: "Kecleon Shop",
+                icon: "bag.fill",
+                color: ExplorersChrome.hpGreen,
+                target: SkyWikiEntityResolver.resolveTarget(named: "Kecleon")
+            ))
+        }
+        if xrayEnabled && map.hasMonsterHouse {
+            chips.append(RadarChip(
+                id: "monster_house",
+                label: "Monster House!",
+                icon: "exclamationmark.triangle.fill",
+                color: ExplorersChrome.hpRed,
+                target: nil
+            ))
+        }
+
+        var seenItems: Set<Int> = []
+        for blip in blips where blip.kind == .item && (blip.isRare || blip.isShop) && blip.detailID > 0 {
+            if seenItems.insert(blip.detailID).inserted {
+                let info = SkyWikiEntityResolver.resolveItem(itemID: blip.detailID)
+                chips.append(RadarChip(
+                    id: "item_\(blip.detailID)",
+                    label: blip.isShop ? "\(info.name) (Shop)" : info.name,
+                    icon: "sparkle",
+                    color: blip.isShop ? ExplorersChrome.hpGreen : ExplorersChrome.goldAccent,
+                    target: info.target
+                ))
+            }
+        }
+
+        var seenFoes: Set<Int> = []
+        for blip in blips where blip.kind == .enemy && blip.detailID > 0 {
+            let dex = SkySpeciesID.toNationalDex(blip.detailID)
+            if seenFoes.insert(dex).inserted {
+                let info = SkyWikiEntityResolver.resolveSpecies(speciesID: blip.detailID)
+                chips.append(RadarChip(
+                    id: "foe_\(dex)",
+                    label: info.name,
+                    icon: "flame.fill",
+                    color: ExplorersChrome.hpRed,
+                    target: info.target
+                ))
+            }
+        }
+        return chips
+    }
+
+    var body: some View {
+        GeometryReader { geo in
+            let forceRotate = geo.size.height > geo.size.width
+            let stageW = forceRotate ? geo.size.height : geo.size.width
+            let stageH = forceRotate ? geo.size.width : geo.size.height
+
+            ZStack {
+                ExplorersChrome.mapBackdrop.ignoresSafeArea()
+
+                landscapeStage
+                    .frame(width: stageW, height: stageH)
+                    .rotationEffect(forceRotate ? .degrees(90) : .zero)
+                    .position(x: geo.size.width * 0.5, y: geo.size.height * 0.5)
+            }
+        }
+        .ignoresSafeArea()
+        .statusBarHidden(true)
+        .sheet(item: $modalWikiTarget) { target in
+            LiveWikiModalSheet(initialTarget: target)
+        }
+    }
+
+    @ViewBuilder
+    private var landscapeStage: some View {
+        let shownBlips = liveMap?.visibleBlips(xray: xrayEnabled) ?? []
+        let enemyCount = shownBlips.filter { $0.kind == .enemy }.count
+        let itemCount = shownBlips.filter { $0.kind == .item }.count
+        let rareCount = shownBlips.filter { $0.kind == .item && ($0.isRare || $0.isShop) }.count
+        let chips = liveMap.map(rareAndFoeChips(map:)) ?? []
+
+        VStack(spacing: 0) {
+            // Giant DS Top-Screen Status Header
+            HStack(spacing: 10) {
+                HStack(spacing: 6) {
+                    Text(context.floorLabel)
+                        .font(.system(size: 16, weight: .black, design: .rounded).monospacedDigit())
+                        .foregroundColor(ExplorersChrome.goldAccent)
+                    Text(context.name)
+                        .font(.system(size: 15, weight: .bold, design: .rounded))
+                        .foregroundColor(.white)
+                        .lineLimit(1)
+                }
+
+                if let leader {
+                    HStack(spacing: 6) {
+                        Text("Lv.\(leader.level)")
+                            .font(.system(size: 12, weight: .heavy, design: .rounded).monospacedDigit())
+                            .foregroundColor(ExplorersChrome.goldAccent)
+                        Text("HP \(leader.hp)/\(leader.maxHP)")
+                            .font(.system(size: 11.5, weight: .bold, design: .rounded).monospacedDigit())
+                            .foregroundColor(.white)
+                        ExplorersHPBar(hp: leader.hp, maxHP: leader.maxHP, height: 7)
+                            .frame(width: 82)
+                    }
+                }
+
+                if weather != .clear {
+                    Label(weather.label, systemImage: weather.symbolName)
+                        .font(.system(size: 10.5, weight: .bold))
+                        .foregroundColor(ExplorersChrome.goldAccent)
+                        .padding(.horizontal, 7)
+                        .padding(.vertical, 3)
+                        .background(Color.black.opacity(0.45), in: Capsule())
+                }
+                if let wind = windTurns, wind > 0 && wind <= 250 {
+                    Label("Wind \(wind)", systemImage: "wind")
+                        .font(.system(size: 10.5, weight: .bold).monospacedDigit())
+                        .foregroundColor(ExplorersChrome.hpRed)
+                        .padding(.horizontal, 7)
+                        .padding(.vertical, 3)
+                        .background(Color.black.opacity(0.55), in: Capsule())
+                }
+
+                Spacer(minLength: 6)
+
+                Button {
+                    withAnimation(.easeInOut(duration: 0.16)) {
+                        xrayEnabled.toggle()
+                    }
+                } label: {
+                    HStack(spacing: 4) {
+                        Image(systemName: xrayEnabled ? "eye.fill" : "eye.slash")
+                            .font(.system(size: 11, weight: .bold))
+                        Text(xrayEnabled ? "X-Ray ON" : "X-Ray Specs")
+                            .font(.system(size: 11, weight: .heavy))
+                    }
+                    .foregroundColor(xrayEnabled ? .black : .white)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 5)
+                    .background(xrayEnabled ? ExplorersChrome.goldAccent : Color.black.opacity(0.55), in: Capsule())
+                    .overlay(Capsule().stroke(xrayEnabled ? Color.white : ExplorersChrome.outerBorder, lineWidth: 1))
+                }
+                .buttonStyle(.plain)
+
+                if zoomScale > 1.02 {
+                    Button {
+                        withAnimation(.easeOut(duration: 0.18)) {
+                            zoomScale = 1.0
+                            lastZoomScale = 1.0
+                            panOffset = .zero
+                            lastPanOffset = .zero
+                        }
+                    } label: {
+                        Text("\(Int(zoomScale * 100))% ↺")
+                            .font(.system(size: 10.5, weight: .bold).monospacedDigit())
+                            .foregroundColor(.white)
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 5)
+                            .background(Color.black.opacity(0.55), in: Capsule())
+                    }
+                    .buttonStyle(.plain)
+                }
+
+                Button { dismiss() } label: {
+                    Label("Close", systemImage: "xmark.circle.fill")
+                        .font(.system(size: 12, weight: .heavy))
+                        .foregroundColor(.white)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 5)
+                        .background(Color.black.opacity(0.55), in: Capsule())
+                        .overlay(Capsule().stroke(ExplorersChrome.outerBorder.opacity(0.8), lineWidth: 1))
+                }
+                .buttonStyle(.plain)
+            }
+            .padding(.horizontal, 26)
+            .padding(.vertical, 8)
+            .background(ExplorersChrome.windowFill)
+
+            Rectangle()
+                .fill(ExplorersChrome.outerBorder.opacity(0.7))
+                .frame(height: 1.5)
+
+            // Giant Full-Bleed Interactive Map Canvas
+            ZStack {
+                ExplorersChrome.mapBackdrop
+
+                if let liveMap {
+                    TimelineView(.animation(minimumInterval: 0.08)) { timeline in
+                        let t = timeline.date.timeIntervalSinceReferenceDate
+                        let pulse = 0.5 + 0.5 * sin(t * 5.2)
+                        Canvas { gc, size in
+                            ExplorersMapRenderer.drawLiveMinimap(
+                                gc: gc,
+                                size: size,
+                                map: liveMap,
+                                xray: xrayEnabled,
+                                pulse: pulse,
+                                padTop: 10,
+                                padBottom: 10
+                            )
+                        }
+                    }
+                    .scaleEffect(zoomScale)
+                    .offset(panOffset)
+                    .gesture(
+                        MagnificationGesture()
+                            .onChanged { val in
+                                zoomScale = min(max(lastZoomScale * val, 1.0), 3.0)
+                            }
+                            .onEnded { _ in
+                                lastZoomScale = zoomScale
+                                if zoomScale <= 1.01 {
+                                    withAnimation(.easeOut(duration: 0.15)) {
+                                        panOffset = .zero
+                                        lastPanOffset = .zero
+                                    }
+                                }
+                            }
+                    )
+                    .simultaneousGesture(
+                        DragGesture()
+                            .onChanged { val in
+                                guard zoomScale > 1.01 else { return }
+                                panOffset = CGSize(
+                                    width: lastPanOffset.width + val.translation.width,
+                                    height: lastPanOffset.height + val.translation.height
+                                )
+                            }
+                            .onEnded { _ in
+                                lastPanOffset = panOffset
+                            }
+                    )
+                    .onTapGesture(count: 2) {
+                        withAnimation(.easeOut(duration: 0.18)) {
+                            if zoomScale > 1.05 {
+                                zoomScale = 1.0
+                                lastZoomScale = 1.0
+                                panOffset = .zero
+                                lastPanOffset = .zero
+                            } else {
+                                zoomScale = 1.85
+                                lastZoomScale = 1.85
+                            }
+                        }
+                    }
+                } else {
+                    Text("Waiting for live 56×32 map data…")
+                        .font(.subheadline.bold())
+                        .foregroundColor(.white.opacity(0.7))
+                }
+            }
+            .clipped()
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+
+            Rectangle()
+                .fill(ExplorersChrome.outerBorder.opacity(0.55))
+                .frame(height: 1)
+
+            // Bottom Floor Radar, Clickable Rare Loot & Legend Strip
+            HStack(spacing: 10) {
+                HStack(spacing: 8) {
+                    modalLegendDot(.white, "You")
+                    modalLegendDot(ExplorersChrome.hpYellow, "Ally")
+                    modalLegendDot(ExplorersChrome.hpRed, "Foe \(enemyCount)")
+                    modalLegendDot(.cyan, "Item \(itemCount)")
+                    if rareCount > 0 {
+                        HStack(spacing: 2) {
+                            Image(systemName: "sparkle")
+                                .font(.system(size: 8.5, weight: .black))
+                                .foregroundColor(ExplorersChrome.goldAccent)
+                            Text("Rare \(rareCount)")
+                                .foregroundColor(ExplorersChrome.goldAccent)
+                        }
+                    }
+                }
+                .font(.system(size: 10, weight: .bold))
+
+                if !chips.isEmpty {
+                    Rectangle()
+                        .fill(ExplorersChrome.outerBorder.opacity(0.4))
+                        .frame(width: 1, height: 18)
+
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 6) {
+                            ForEach(chips) { chip in
+                                if let target = chip.target {
+                                    Button {
+                                        modalWikiTarget = target
+                                    } label: {
+                                        chipLabel(chip, clickable: true)
+                                    }
+                                    .buttonStyle(.plain)
+                                } else {
+                                    chipLabel(chip, clickable: false)
+                                }
+                            }
+                        }
+                    }
+                } else {
+                    Spacer()
+                }
+
+                if let frameCount {
+                    Text("\(badge.label) · V\(frameCount)")
+                        .font(.system(size: 9.5, weight: .semibold).monospacedDigit())
+                        .foregroundColor(.white.opacity(0.68))
+                }
+            }
+            .padding(.horizontal, 26)
+            .padding(.vertical, 7)
+            .background(ExplorersChrome.windowFill)
+        }
+    }
+
+    private func chipLabel(_ chip: RadarChip, clickable: Bool) -> some View {
+        HStack(spacing: 4) {
+            Image(systemName: chip.icon)
+                .font(.system(size: 9, weight: .bold))
+                .foregroundColor(chip.color)
+            Text(chip.label)
+                .font(.system(size: 10, weight: .bold))
+                .foregroundColor(.white)
+            if clickable {
+                Image(systemName: "book.closed.fill")
+                    .font(.system(size: 8))
+                    .foregroundColor(ExplorersChrome.outerBorder)
+            }
+        }
+        .padding(.horizontal, 8)
+        .padding(.vertical, 4)
+        .background(Color.black.opacity(0.55), in: Capsule())
+        .overlay(Capsule().stroke(chip.color.opacity(0.75), lineWidth: 0.9))
+    }
+
+    private func modalLegendDot(_ color: Color, _ label: String) -> some View {
+        HStack(spacing: 3) {
+            Circle().fill(color).frame(width: 6, height: 6)
+            Text(label).foregroundColor(.white.opacity(0.92))
+        }
+    }
+}
+
 struct LiveLinkView: View {
     @StateObject private var receiver = SkyReceiver()
     @ObservedObject private var themeMgr = PMDThemeManager.shared
@@ -1334,6 +2204,8 @@ struct LiveLinkView: View {
     @State private var copiedIP = false
     @State private var showingRecruitPicker = false
     @State private var activeWikiTarget: WikiArticleTarget?
+    @State private var showingExpandedMap = false
+    @State private var xrayEnabled = false
 
     @State private var previewEnabled = false
     @State private var previewDungeonID = 1
@@ -1402,7 +2274,8 @@ struct LiveLinkView: View {
             return (last.dungeon, last.floor, last.frame, .lastSeen, last.party, last.minimap, last.weather, last.windTurns)
         }
         if previewEnabled {
-            return (previewDungeonID, previewFloor, nil, .preview, [], nil, .clear, nil)
+            let sampleMap = ExplorersMapRenderer.makePreviewMap(dungeonID: previewDungeonID, floor: previewFloor)
+            return (previewDungeonID, previewFloor, nil, .preview, [], sampleMap, .clear, nil)
         }
         return nil
     }
@@ -1442,13 +2315,16 @@ struct LiveLinkView: View {
                         liveMap: display.liveMap,
                         leader: leader,
                         weather: display.weather,
-                        windTurns: display.windTurns
+                        windTurns: display.windTurns,
+                        xrayEnabled: $xrayEnabled,
+                        onExpand: { showingExpandedMap = true }
                     )
 
                     ExplorersMessageLogBox(
                         entries: receiver.logHistory,
                         isPreview: display.badge == .preview,
-                        onClear: { receiver.clearLog() }
+                        onClear: { receiver.clearLog() },
+                        onOpenWiki: { target in activeWikiTarget = target }
                     )
 
                     partySection(t: t, liveParty: display.liveParty)
@@ -1507,8 +2383,28 @@ struct LiveLinkView: View {
         .sheet(item: $activeWikiTarget) { target in
             LiveWikiModalSheet(initialTarget: target)
         }
+        .fullScreenCover(isPresented: $showingExpandedMap) {
+            if let display = activeDisplayState {
+                let ctx = SkyLiveContext.resolve(dungeonID: display.dungeonID, floor: display.floor)
+                let leader = display.liveParty.first(where: { $0.isLeader }) ?? display.liveParty.first
+                LandscapeDungeonMapModal(
+                    context: ctx,
+                    frameCount: display.frame,
+                    badge: display.badge,
+                    liveMap: display.liveMap,
+                    leader: leader,
+                    weather: display.weather,
+                    windTurns: display.windTurns,
+                    xrayEnabled: $xrayEnabled
+                )
+            }
+        }
         .onAppear { localIPv4 = LocalNetworkAddress.wifiIPv4() }
-        .onDisappear { receiver.stop() }
+        .onDisappear {
+            if !showingExpandedMap {
+                receiver.stop()
+            }
+        }
         .onChange(of: phase) {
             if $0 == .background {
                 receiver.stop()

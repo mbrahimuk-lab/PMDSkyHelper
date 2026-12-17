@@ -60,6 +60,42 @@ struct SkyMapBlip: Hashable {
     let kind: SkyMapBlipKind
     let x: Int
     let y: Int
+    let isVisible: Bool
+    let isRare: Bool
+    let isShop: Bool
+    let detailID: Int
+
+    init(
+        kind: SkyMapBlipKind,
+        x: Int,
+        y: Int,
+        isVisible: Bool = true,
+        isRare: Bool = false,
+        isShop: Bool = false,
+        detailID: Int = 0
+    ) {
+        self.kind = kind
+        self.x = x
+        self.y = y
+        self.isVisible = isVisible
+        self.isRare = isRare
+        self.isShop = isShop
+        self.detailID = detailID
+    }
+}
+
+enum SkyHiddenStairsType: Int, Hashable {
+    case none = 0
+    case secretBazaar = 1
+    case secretRoom = 2
+
+    var label: String {
+        switch self {
+        case .none: return ""
+        case .secretBazaar: return "Secret Bazaar"
+        case .secretRoom: return "Secret Room"
+        }
+    }
 }
 
 enum SkyWeather: Int, Hashable {
@@ -193,6 +229,14 @@ struct SkyLiveMinimap: Hashable {
     let playerY: Int?
     let stairsX: Int?
     let stairsY: Int?
+    let trueStairsX: Int?
+    let trueStairsY: Int?
+    let hiddenStairsType: SkyHiddenStairsType
+    let hiddenStairsX: Int?
+    let hiddenStairsY: Int?
+    let hiddenStairsVisible: Bool
+    let hasKecleonShop: Bool
+    let hasMonsterHouse: Bool
     let blips: [SkyMapBlip]
 
     init(
@@ -201,7 +245,15 @@ struct SkyLiveMinimap: Hashable {
         playerY: Int?,
         stairsX: Int?,
         stairsY: Int?,
-        blips: [SkyMapBlip] = []
+        blips: [SkyMapBlip] = [],
+        trueStairsX: Int? = nil,
+        trueStairsY: Int? = nil,
+        hiddenStairsType: SkyHiddenStairsType = .none,
+        hiddenStairsX: Int? = nil,
+        hiddenStairsY: Int? = nil,
+        hiddenStairsVisible: Bool = false,
+        hasKecleonShop: Bool = false,
+        hasMonsterHouse: Bool = false
     ) {
         self.exploredBits = exploredBits
         self.playerX = playerX
@@ -209,6 +261,18 @@ struct SkyLiveMinimap: Hashable {
         self.stairsX = stairsX
         self.stairsY = stairsY
         self.blips = blips
+        self.trueStairsX = trueStairsX
+        self.trueStairsY = trueStairsY
+        self.hiddenStairsType = hiddenStairsType
+        self.hiddenStairsX = hiddenStairsX
+        self.hiddenStairsY = hiddenStairsY
+        self.hiddenStairsVisible = hiddenStairsVisible
+        self.hasKecleonShop = hasKecleonShop
+        self.hasMonsterHouse = hasMonsterHouse
+    }
+
+    func visibleBlips(xray: Bool) -> [SkyMapBlip] {
+        xray ? blips : blips.filter(\.isVisible)
     }
 
     func isExplored(x: Int, y: Int) -> Bool {
@@ -224,6 +288,7 @@ struct SkyPacket {
     static let pmd1Size = 10
     static let pmd2Size = 288
     static let pmd3Size = 752
+    static let pmd4Size = 944
 
     let version: Int
     let frame: UInt32
@@ -234,6 +299,7 @@ struct SkyPacket {
     let weather: SkyWeather
     let windTurns: Int?
     let logRingIndex: Int?
+    let logSeq: UInt16?
     let logMessages: [SkyLogMessage]
 
     init?(_ data: Data) {
@@ -252,13 +318,15 @@ struct SkyPacket {
             weather = .clear
             windTurns = nil
             logRingIndex = nil
+            logSeq = nil
             logMessages = []
             return
         }
 
         let isV2 = bytes.count == Self.pmd2Size && bytes.prefix(4).elementsEqual("PMD2".utf8)
         let isV3 = bytes.count == Self.pmd3Size && bytes.prefix(4).elementsEqual("PMD3".utf8)
-        if isV2 || isV3 {
+        let isV4 = bytes.count == Self.pmd4Size && bytes.prefix(4).elementsEqual("PMD4".utf8)
+        if isV2 || isV3 || isV4 {
             let parsedFrame = Self.readU32LE(bytes, offset: 4)
             let parsedDungeon = Int(bytes[8])
             let parsedFloor = Int(bytes[9])
@@ -310,7 +378,16 @@ struct SkyPacket {
             var parsedWeather: SkyWeather = .clear
             var parsedWind: Int? = nil
             var parsedLogIdx: Int? = nil
+            var parsedLogSeq: UInt16? = nil
             var parsedLogs: [SkyLogMessage] = []
+            var parsedTrueSX: Int? = nil
+            var parsedTrueSY: Int? = nil
+            var parsedHSType: SkyHiddenStairsType = .none
+            var parsedHSX: Int? = nil
+            var parsedHSY: Int? = nil
+            var parsedHSVis = false
+            var parsedKecleonShop = false
+            var parsedMonsterHouse = false
 
             if isV3 {
                 parsedWeather = SkyWeather(rawValue: Int(bytes[288])) ?? .clear
@@ -349,6 +426,75 @@ struct SkyPacket {
                         }
                     }
                 }
+            } else if isV4 {
+                parsedWeather = SkyWeather(rawValue: Int(bytes[288])) ?? .clear
+                let blipCount = min(Int(bytes[289]), 64)
+                let flagsExt = bytes[290]
+                parsedKecleonShop = (flagsExt & 0x01) != 0
+                parsedMonsterHouse = (flagsExt & 0x02) != 0
+                let hsTypeRaw = Int((flagsExt >> 2) & 0x03)
+                parsedHSVis = (flagsExt & 0x10) != 0
+                let rawHSX = bytes[291], rawHSY = bytes[292]
+                if hsTypeRaw != 0,
+                   let hst = SkyHiddenStairsType(rawValue: hsTypeRaw),
+                   rawHSX < UInt8(SkyLiveMinimap.width),
+                   rawHSY < UInt8(SkyLiveMinimap.height) {
+                    parsedHSType = hst
+                    parsedHSX = Int(rawHSX)
+                    parsedHSY = Int(rawHSY)
+                }
+                let rawTSX = bytes[293], rawTSY = bytes[300]
+                if rawTSX < UInt8(SkyLiveMinimap.width), rawTSY < UInt8(SkyLiveMinimap.height) {
+                    parsedTrueSX = Int(rawTSX)
+                    parsedTrueSY = Int(rawTSY)
+                }
+
+                for b in 0..<blipCount {
+                    let off = 304 + b * 4
+                    let b0 = bytes[off]
+                    let b1 = bytes[off + 1]
+                    let detail = Int(Self.readU16LE(bytes, offset: off + 2))
+                    let kindRaw = Int((b0 >> 6) & 0x03)
+                    let bx = Int(b0 & 0x3F)
+                    let by = Int(b1 & 0x1F)
+                    let bFlags = (b1 >> 5) & 0x07
+                    if let kind = SkyMapBlipKind(rawValue: kindRaw),
+                       bx < SkyLiveMinimap.width, by < SkyLiveMinimap.height {
+                        parsedBlips.append(
+                            SkyMapBlip(
+                                kind: kind,
+                                x: bx,
+                                y: by,
+                                isVisible: (bFlags & 0x01) != 0,
+                                isRare: (bFlags & 0x02) != 0,
+                                isShop: (bFlags & 0x04) != 0,
+                                detailID: detail
+                            )
+                        )
+                    }
+                }
+
+                let logCount = min(Int(bytes[294]), 4)
+                let groupMask = bytes[295]
+                parsedLogSeq = Self.readU16LE(bytes, offset: 296)
+                let rawWind = Int(Self.readU16LE(bytes, offset: 298))
+                parsedWind = rawWind > 0 ? rawWind : nil
+
+                for slot in 0..<logCount {
+                    let start = 560 + slot * 96
+                    let slice = bytes[start..<(start + 96)]
+                    let nulPos = slice.firstIndex(of: 0) ?? slice.endIndex
+                    let strBytes = Data(slice[start..<nulPos])
+                    if !strBytes.isEmpty {
+                        let decoded = String(data: strBytes, encoding: .windowsCP1252)
+                            ?? String(decoding: strBytes, as: UTF8.self)
+                        let trimmed = decoded.trimmingCharacters(in: .whitespacesAndNewlines)
+                        if !trimmed.isEmpty {
+                            let startsGroup = (groupMask & (UInt8(1) << slot)) != 0
+                            parsedLogs.append(SkyLogMessage(rawText: trimmed, startsGroup: startsGroup))
+                        }
+                    }
+                }
             }
 
             let parsedMap: SkyLiveMinimap?
@@ -362,13 +508,21 @@ struct SkyPacket {
                     playerY: hasPlayer ? Int(rawPY) : nil,
                     stairsX: stairsVisible ? Int(rawSX) : nil,
                     stairsY: stairsVisible ? Int(rawSY) : nil,
-                    blips: parsedBlips
+                    blips: parsedBlips,
+                    trueStairsX: parsedTrueSX,
+                    trueStairsY: parsedTrueSY,
+                    hiddenStairsType: parsedHSType,
+                    hiddenStairsX: parsedHSX,
+                    hiddenStairsY: parsedHSY,
+                    hiddenStairsVisible: parsedHSVis,
+                    hasKecleonShop: parsedKecleonShop,
+                    hasMonsterHouse: parsedMonsterHouse
                 )
             } else {
                 parsedMap = nil
             }
 
-            version = isV3 ? 3 : 2
+            version = isV4 ? 4 : (isV3 ? 3 : 2)
             frame = parsedFrame
             dungeon = parsedDungeon
             floor = parsedFloor
@@ -377,6 +531,7 @@ struct SkyPacket {
             weather = parsedWeather
             windTurns = parsedWind
             logRingIndex = parsedLogIdx
+            logSeq = parsedLogSeq
             logMessages = parsedLogs
             return
         }
