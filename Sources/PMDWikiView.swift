@@ -30,6 +30,42 @@ enum PokedexFilter: String, CaseIterable, Identifiable {
     var id: String { rawValue }
 }
 
+enum ItemCategoryFilter: String, CaseIterable, Identifiable {
+    case all = "All"
+    case seedsBerries = "Seeds & Berries"
+    case foodGummis = "Food & Gummis"
+    case orbs = "Orbs"
+    case heldGear = "Held Gear"
+    case tms = "TMs & HMs"
+    case exclusive = "Exclusive"
+    case special = "Boxes & Other"
+
+    var id: String { rawValue }
+
+    func matches(_ item: WikiItemEntry) -> Bool {
+        if self == .all { return true }
+        let c = item.category.lowercased()
+        switch self {
+        case .all:
+            return true
+        case .seedsBerries:
+            return c.contains("seed") || c.contains("berr") || c.contains("vitamin")
+        case .foodGummis:
+            return c.contains("food") || c.contains("gummi") || c.contains("drink")
+        case .orbs:
+            return c.contains("orb")
+        case .heldGear:
+            return c.contains("held") || c.contains("recruit")
+        case .tms:
+            return c.contains("tm") || c.contains("hm")
+        case .exclusive:
+            return c.contains("exclusive")
+        case .special:
+            return c.contains("box") || c.contains("throw") || c.contains("other") || c.contains("special") || c.contains("legend") || c.contains("money") || c.contains("link")
+        }
+    }
+}
+
 enum WikiArticleTarget: Hashable, Identifiable {
     case pokemon(BundledPokemonEntry)
     case item(WikiItemEntry)
@@ -287,12 +323,20 @@ struct PMDWikiDatabase {
 
     private static let guides: [WikiDungeonEntry] = [
         WikiDungeonEntry(id: "d1", name: "Beach Cave", arc: "Main Story (Ch. 1)", floors: "B1F–B4F + Pit", rules: "Standard", boss: "Koffing & Zubat", keyLoot: "Relic Fragment, Oran Berries", tips: "Your very first dungeon. Great for quick 1-floor Wonder Mail S farming missions!", overview: "A seaside cavern just below Treasure Town where Koffing and Zubat hide after stealing your partner's Relic Fragment.", relatedLinks: ["Oran Berry", "Koffing", "Zubat"]),
+        WikiDungeonEntry(id: "d8", name: "Mt. Bristle", arc: "Main Story (Ch. 3)", floors: "1F–9F + Peak", rules: "Standard", boss: "Drowzee", keyLoot: "Sleep Seeds, Oran Berries, Gravelerocks", tips: "Machop and Geodude hit hard early—keep Oran Berries ready and throw a Sleep Seed at Drowzee on Turn 1.", overview: "A steep rocky peak overlooking Treasure Town where the outlaw Drowzee lures Azurill in search of hidden treasure.", relatedLinks: ["Drowzee", "Sleep Seed & X-Eye Seed", "Oran Berry"]),
+        WikiDungeonEntry(id: "d9", name: "Steam Cave", arc: "Main Story (Ch. 9)", floors: "1F–8F + Upper 7F + Peak", rules: "Midpoint Kangaskhan Rock", boss: "Groudon (Illusion)", keyLoot: "Fire/Ground Gummis, Apples, Reviver Seeds", tips: "Use Water or Grass moves if available, or shut down Groudon immediately with Sleep/X-Eye Seeds.", overview: "A misty volcanic peak hiding the Time Gear guarded by Uxie and an illusion of Groudon.", relatedLinks: ["Groudon (Illusion)", "Sleep Seed & X-Eye Seed", "Reviver Seed"]),
+        WikiDungeonEntry(id: "d10", name: "Amp Plains", arc: "Main Story (Ch. 10)", floors: "1F–10F + Far 9F + Clearing", rules: "Midpoint Kangaskhan Rock", boss: "Luxray & Luxio Pack", keyLoot: "Yellow Gummis, Cheri Berries, Sleep Seeds", tips: "Bring Cheri Berries for paralysis and a room-wide move or Foe-Hold/Totter Orb for the 9-member Luxray pack.", overview: "A thunderstorm-swept plateau packed with Electric-types and Manectric/Luxray packs.", relatedLinks: ["Luxray & Luxio Pack", "Cheri Berry", "Foe-Hold & Cleanse Orbs"]),
+        WikiDungeonEntry(id: "d11", name: "Crystal Crossing", arc: "Main Story (Ch. 12)", floors: "B1F–B13F + Lake", rules: "Standard", boss: "Grovyle", keyLoot: "Sky/Silver Gummis, Heal Seeds, Max Elixirs", tips: "Watch out for Glalie and Floatzel on deep floors; Grovyle hits fast with Leaf Blade and Dig—status seeds shut him down.", overview: "A luminous crystal cavern leading to Crystal Lake where you confront Grovyle alongside Dusknoir.", relatedLinks: ["Grovyle", "Max Elixir", "Sleep Seed & X-Eye Seed"]),
+        WikiDungeonEntry(id: "d12", name: "Brine Cave", arc: "Main Story (Ch. 17)", floors: "B1F–B9F + Lower B5F + Pit", rules: "Chatot Guest (Must Survive)", boss: "Kabutops & Omastar", keyLoot: "Blue Gummis, Oran Berries, Reviver Seeds", tips: "Chatot is a mandatory escort—pack Reviver Seeds and neutralize the Omastar duo quickly before they spam Leer + Water Gun.", overview: "A tide-carved sea cavern concealing the ancient Lapras pattern that opens the way to the Hidden Land.", relatedLinks: ["Kabutops & Omastar", "Reviver Seed", "Blue Gummi"]),
         WikiDungeonEntry(id: "d2", name: "Temporal Tower", arc: "Main Story Finale (Ch. 19–20)", floors: "1F–13F + Spire 10F + Pinnacle", rules: "No SOS Rescue on 1st Clear", boss: "Primal Dialga", keyLoot: "Time Gears", tips: "Bring Pure Seeds for Temporal Spire Monster Houses and Vile/Violent/Sleep Seeds for Primal Dialga.", overview: "The crumbling tower floating above the Hidden Land that regulates the flow of time across the entire world.", relatedLinks: ["Primal Dialga", "Reviver Seed", "Pure Seed", "Vile Seed"]),
         WikiDungeonEntry(id: "d3", name: "Mystifying Forest", arc: "Post-Game (Ch. 21)", floors: "1F–13F + Clearing", rules: "Celebi spawns with Secret Slab", boss: "Guildmaster Wigglytuff & Guild", keyLoot: "Secret Rank Unlock", tips: "Bring a Foe-Hold Orb or room-clear move for the 8-member Guild battle at the clearing.", overview: "Site of Wigglytuff's Guild graduation exam—and the post-game home of Celebi (10F) when carrying a Secret Slab.", relatedLinks: ["Guildmaster Wigglytuff & Guild", "Celebi", "Secret Slab & Mystery Part"]),
         WikiDungeonEntry(id: "d4", name: "Aegis Cave", arc: "Post-Game (Ch. 24)", floors: "Ice / Rock / Steel / Pit", rules: "Unown Stone Seals", boss: "Regigigas, Hitmonlee & Bronzong", keyLoot: "Unown Stones (I, C, E, R, O, K, S, T, L)", tips: "Collect Unown Stones spelling ICE, ROCK, and STEEL to unlock each chamber.", overview: "An ancient ruin explored alongside Team Charm where Unown letter stones unlock the chambers of the legendary titans.", relatedLinks: ["Regigigas & Guardians", "Special Episode 4: Here Comes Team Charm!"]),
+        WikiDungeonEntry(id: "d13", name: "Spacial Rift", arc: "Post-Game (Ch. 26)", floors: "B1F–B15F + Deep B9F + Bottom", rules: "Latias/Latios/Darkrai with Slab", boss: "Palkia", keyLoot: "Dragon/Psychic Gummis, Pure Seeds", tips: "Porygon-Z uses Discharge room-wide—watch your Water/Flying teammates! Bring Sleep/Violent Seeds for Palkia.", overview: "A warped dimension of floating islands where Palkia drags your team before revealing Darkrai's plot.", relatedLinks: ["Palkia", "Pure Seed", "Reviver Seed"]),
         WikiDungeonEntry(id: "d5", name: "Dark Crater", arc: "Post-Game Finale (Ch. 27)", floors: "B1F–B15F + Deep B14F + Pit", rules: "Cresselia Mandatory Guest", boss: "Darkrai & Rhyperior Crew", keyLoot: "Fire/Dark Gummis, Reviver Seeds", tips: "Do NOT rely on Electric moves in the boss fight—Rhyperior's LightningRod absorbs them all!", overview: "A volcanic abyss at the edge of the world where Darkrai attempts to lure your team into a dimensional trap.", relatedLinks: ["Darkrai & Minions", "Cresselia", "Reviver Seed"]),
+        WikiDungeonEntry(id: "d14", name: "Marine Resort", arc: "Post-Game (Ch. 28)", floors: "1F–19F", rules: "Unlocks Hero/Partner Evolution", boss: "None", keyLoot: "All 17 Type Gummis, Wonder Gummis, Apples", tips: "Best Gummi farming dungeon in the game! Unlocking Marine Resort via Manaphy finally lets your Hero & Partner evolve at Luminous Spring.", overview: "A sunlit coastal paradise discovered by Manaphy, teeming with Gummis and friendly Water/Grass Pokémon.", relatedLinks: ["Wonder Gummi", "Blue Gummi", "Manaphy"]),
         WikiDungeonEntry(id: "d6", name: "Sky Peak", arc: "Post-Game (Ch. 28)", floors: "1st–9th Station + Summit", rules: "Checkpoint Stations", boss: "Grimer & Muk Mob", keyLoot: "Sky Gifts, Gracidea Flower", tips: "Use Sky Gifts at Shaymin Village to send thank-you packages and boost friendship.", overview: "A towering mountain trail leading to Shaymin Village and the summit where the Gracidea blooms.", relatedLinks: ["Shaymin", "Gracidea"]),
-        WikiDungeonEntry(id: "d7", name: "Zero Isle North / East / West", arc: "Ultimate Challenge", floors: "40F–75F", rules: "No EXP / Lv. 1 / Item Limits", boss: "None", keyLoot: "Golden Mask (North B75F), Amber Tear (West B40F)", tips: "North allows items and levels but disables EXP; West & East reset your level to 1.", overview: "Three brutal post-game challenge dungeons guarding the best recruitment items in Explorers of Sky.", relatedLinks: ["Golden Mask / Amber Tear", "Kecleon"])
+        WikiDungeonEntry(id: "d7", name: "Zero Isle North / East / West", arc: "Ultimate Challenge", floors: "40F–75F", rules: "No EXP / Lv. 1 / Item Limits", boss: "None", keyLoot: "Golden Mask (North B75F), Amber Tear (West B40F)", tips: "North allows items and levels but disables EXP; West & East reset your level to 1.", overview: "Three brutal post-game challenge dungeons guarding the best recruitment items in Explorers of Sky.", relatedLinks: ["Golden Mask / Amber Tear", "Kecleon"]),
+        WikiDungeonEntry(id: "d15", name: "Destiny Tower", arc: "Sky Exclusive Challenge", floors: "1F–99F", rules: "Lv. 1, Solo, No Items, No IQ", boss: "None (Arceus Statue at 99F)", keyLoot: "Space Globe (99F)", tips: "The ultimate solo roguelike test in Explorers of Sky. Drifblim, Smoochum, Rotom, and Alakazam are top clears; grab Pass Scarf or Warp Scarf early.", overview: "A 99-floor Explorers of Sky exclusive tower where you enter solo at Level 1 with an empty bag to earn the Space Globe.", relatedLinks: ["Pass Scarf", "Warp Seed", "Reviver Seed"])
     ]
 
     static let dungeons: [WikiDungeonEntry] = guides + encounters.keys.sorted().compactMap { name -> WikiDungeonEntry? in
@@ -305,11 +349,17 @@ struct PMDWikiDatabase {
     }
 
     static let bosses: [WikiBossEntry] = [
+        WikiBossEntry(id: 96, name: "Drowzee", location: "Mt. Bristle Peak (Ch. 3)", hp: "~150 HP", types: "Psychic", strategy: "Your first solo boss check. Throw a Sleep Seed or Stun Seed on Turn 1, then hit with linked moves or Gravelerocks. Keep an Oran Berry ready in case Confusion lands.", moveset: "Pound, Hypnosis, Disable, Confusion", relatedLinks: ["Mt. Bristle", "Sleep Seed & X-Eye Seed", "Oran Berry"]),
+        WikiBossEntry(id: 383, name: "Groudon (Illusion)", location: "Steam Cave Peak (Ch. 9)", hp: "~450 HP", types: "Ground", strategy: "Groudon's Drought powers up Fire and weakens Water, but Grass and Ice still shred it. Throw a Sleep Seed or X-Eye Seed immediately—status seeds completely disable its heavy Scary Face + Mud Shot combo.", moveset: "Mud Shot, Scary Face, AncientPower, Slash", relatedLinks: ["Steam Cave", "Sleep Seed & X-Eye Seed", "Vile Seed"]),
+        WikiBossEntry(id: 405, name: "Luxray & Luxio Pack", location: "Amp Plains Clearing (Ch. 10)", hp: "~350 HP (Luxray) + 8 Luxio", types: "Electric", strategy: "You are surrounded by 9 Electric-types in Sky! Use a Foe-Hold Orb or Totter Orb on Turn 1 if available, or throw a Sleep Seed at Luxray while clearing Luxio with Ground/room-wide moves.", moveset: "Spark, Bite, Charge, Swagger", relatedLinks: ["Amp Plains", "Foe-Hold & Cleanse Orbs", "Cheri Berry"]),
+        WikiBossEntry(id: 253, name: "Grovyle", location: "Crystal Lake (Ch. 12)", hp: "~500 HP", types: "Grass", strategy: "Grovyle is fast and dodgy with Quick Attack and Dig. Wait out Dig by stepping back or using a status move, then lock him down with a Sleep/X-Eye Seed and Fire/Ice/Flying/Poison attacks.", moveset: "Leaf Blade, Quick Attack, Dig, Absorb", relatedLinks: ["Crystal Crossing", "Sleep Seed & X-Eye Seed", "Reviver Seed"]),
+        WikiBossEntry(id: 141, name: "Kabutops & Omastar", location: "Brine Cave Pit (Ch. 17)", hp: "~450 HP (Kabutops) + 2 Omastar", types: "Rock / Water", strategy: "Protect Chatot! Grass and Electric moves deal 4×/2× damage here. Throw a Stun/Sleep Seed at Kabutops on Turn 1, KO both Omastar first, then finish Kabutops.", moveset: "Aqua Jet, Slash, Leer, Water Gun, AncientPower", relatedLinks: ["Brine Cave", "Reviver Seed", "Sleep Seed & X-Eye Seed"]),
+        WikiBossEntry(id: 477, name: "Dusknoir & Sableye", location: "Hidden Highland (Ch. 18)", hp: "~550 HP (Dusknoir) + 6 Sableye", types: "Ghost / Dark", strategy: "Grovyle fights beside you! Focus down the 6 Sableye (which spam Fury Swipes and Night Shade) with room moves or Totter/Foe-Hold Orbs before ganging up on Dusknoir.", moveset: "Shadow Punch, Ice Punch, Fire Punch, ThunderPunch, Confuse Ray", relatedLinks: ["Reviver Seed", "Foe-Hold & Cleanse Orbs", "Vile Seed"]),
         WikiBossEntry(id: 483, name: "Primal Dialga", location: "Temporal Pinnacle (Ch. 20)", hp: "~800 HP", types: "Steel / Dragon", strategy: "Turn 1: Throw a Vile Seed + Sleep Seed or X-Eye Seed. Turn 2: Eat a Violent Seed. Turn 3+: Unload linked Fighting/Ground moves before Dialga wakes up and uses Roar of Time.", moveset: "Roar of Time (full-room!), AncientPower, Dragon Claw, Metal Claw", relatedLinks: ["Dialga", "Vile Seed", "Violent Seed", "Sleep Seed & X-Eye Seed"]),
-        WikiBossEntry(id: 40, name: "Guildmaster Wigglytuff & Guild", location: "Mystifying Forest Clearing (Ch. 21)", hp: "~650 HP (Wigglytuff)", types: "Normal / Fairy", strategy: "You are outnumbered 8-to-2. Use a Foe-Hold Orb or Totter Orb on Turn 1, then hit the whole clearing with Blizzard, Discharge, or Heat Wave.", moveset: "DoubleSlap, Hyper Voice, Sing, Defense Curl", relatedLinks: ["Wigglytuff", "Foe-Hold & Cleanse Orbs"]),
-        WikiBossEntry(id: 491, name: "Darkrai & Minions", location: "Dark Crater Pit (Ch. 27)", hp: "~700 HP (Darkrai)", types: "Dark", strategy: "Protect Cresselia! Rhyperior's LightningRod blocks all Electric moves, so use Blizzard, Heat Wave, or Focus Blast. Throw a Sleep/X-Eye Seed at Darkrai on Turn 1.", moveset: "Dark Void (room sleep!), Dark Pulse, Ominous Wind, Double Team", relatedLinks: ["Darkrai", "Cresselia", "Rhyperior", "Reviver Seed"]),
-        WikiBossEntry(id: 484, name: "Palkia", location: "Spacial Rift Bottom (Ch. 26)", hp: "~750 HP", types: "Water / Dragon", strategy: "Palkia starts in a narrow corridor and uses Spacial Rend. Throw a Sleep Seed or use Smokescreen immediately, then boost with a Violent Seed.", moveset: "Spacial Rend, Dragon Claw, Water Pulse, AncientPower", relatedLinks: ["Palkia", "Violent Seed", "Sleep Seed & X-Eye Seed"]),
-        WikiBossEntry(id: 486, name: "Regigigas & Guardians", location: "Aegis Cave Pit (Ch. 24)", hp: "~600 HP", types: "Normal", strategy: "Use a Foe-Hold Orb or Blizzard/Discharge to neutralize the 4 Hitmonlee and 4 Bronzong before focusing down Regigigas with Fighting moves.", moveset: "Crush Grip, Confuse Ray, Revenge, Zen Headbutt", relatedLinks: ["Regigigas", "Aegis Cave"])
+        WikiBossEntry(id: 40, name: "Guildmaster Wigglytuff & Guild", location: "Mystifying Forest Clearing (Ch. 21)", hp: "~650 HP (Wigglytuff)", types: "Normal", strategy: "You are outnumbered 8-to-2. Use a Foe-Hold Orb or Totter Orb on Turn 1, then hit the whole clearing with Blizzard, Discharge, or Heat Wave.", moveset: "DoubleSlap, Hyper Voice, Sing, Defense Curl", relatedLinks: ["Wigglytuff", "Foe-Hold & Cleanse Orbs"]),
+        WikiBossEntry(id: 486, name: "Regigigas & Guardians", location: "Aegis Cave Pit (Ch. 24)", hp: "~600 HP", types: "Normal", strategy: "Use a Foe-Hold Orb or Blizzard/Discharge to neutralize the 4 Hitmonlee and 4 Bronzong before focusing down Regigigas with Fighting moves.", moveset: "Crush Grip, Confuse Ray, Revenge, Zen Headbutt", relatedLinks: ["Regigigas", "Aegis Cave"]),
+        WikiBossEntry(id: 484, name: "Palkia", location: "Spacial Rift Bottom (Ch. 26)", hp: "~750 HP", types: "Water / Dragon", strategy: "Palkia starts in a narrow corridor and uses Spacial Rend. Throw a Sleep Seed or use Smokescreen immediately, then boost with a Violent Seed.", moveset: "Spacial Rend, Dragon Claw, Water Pulse, AncientPower", relatedLinks: ["Palkia", "Spacial Rift", "Violent Seed", "Sleep Seed & X-Eye Seed"]),
+        WikiBossEntry(id: 491, name: "Darkrai & Minions", location: "Dark Crater Pit (Ch. 27)", hp: "~700 HP (Darkrai)", types: "Dark", strategy: "Protect Cresselia! Rhyperior's LightningRod blocks all Electric moves, so use Blizzard, Heat Wave, or Focus Blast. Throw a Sleep/X-Eye Seed at Darkrai on Turn 1.", moveset: "Dark Void (room sleep!), Dark Pulse, Ominous Wind, Double Team", relatedLinks: ["Darkrai", "Cresselia", "Rhyperior", "Reviver Seed"])
     ]
 
     static let iqGroups: [WikiIQGroupEntry] = [
@@ -375,6 +425,7 @@ struct PMDWikiView: View {
     @State private var selectedCategory: WikiCategory = .story
     @State private var searchText: String = ""
     @State private var pokedexFilter: PokedexFilter = .all
+    @State private var itemFilter: ItemCategoryFilter = .all
     @State private var isGridView: Bool = true
     @State private var navPath: [WikiArticleTarget] = []
     @State private var showingItemImporter = false
@@ -398,6 +449,8 @@ struct PMDWikiView: View {
                 searchBar(t: t)
                 if selectedCategory == .pokedex {
                     pokedexFilterBar(t: t)
+                } else if selectedCategory == .items {
+                    itemFilterBar(t: t)
                 }
                 ScrollView {
                     LazyVStack(spacing: 12) {
@@ -435,11 +488,13 @@ struct PMDWikiView: View {
                         Label(cat.rawValue, systemImage: cat.icon)
                             .font(.caption.bold())
                             .padding(.horizontal, 12)
-                            .padding(.vertical, 8)
-                            .background(selectedCategory == cat ? t.accent : t.cardBackground)
-                            .foregroundColor(selectedCategory == cat ? (t.isLight ? .white : .black) : t.primaryText)
-                            .cornerRadius(20)
-                            .overlay(RoundedRectangle(cornerRadius: 20).stroke(t.gold.opacity(0.7), lineWidth: 1.2))
+                            .padding(.vertical, 9)
+                            .background(selectedCategory == cat ? t.gold : t.cardBackground, in: RoundedRectangle(cornerRadius: 10))
+                            .foregroundColor(selectedCategory == cat ? t.inkText : t.primaryText)
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 10)
+                                    .stroke(selectedCategory == cat ? t.gold : t.cardBorder.opacity(0.45), lineWidth: 1.1)
+                            )
                     }
                     .buttonStyle(.plain)
                 }
@@ -477,6 +532,35 @@ struct PMDWikiView: View {
         .padding(.horizontal)
     }
 
+    @ViewBuilder
+    private func itemFilterBar(t: PMDAppTheme) -> some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                ForEach(ItemCategoryFilter.allCases) { f in
+                    let isSelected = itemFilter == f
+                    Button {
+                        withAnimation(.easeInOut(duration: 0.14)) {
+                            itemFilter = f
+                        }
+                    } label: {
+                        Text(f.rawValue)
+                            .font(.caption.bold())
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 7)
+                            .background(isSelected ? t.gold : t.cardBackground, in: RoundedRectangle(cornerRadius: 10))
+                            .foregroundColor(isSelected ? t.inkText : t.primaryText)
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 10)
+                                    .stroke(isSelected ? t.gold : t.cardBorder.opacity(0.45), lineWidth: 1)
+                            )
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            .padding(.horizontal)
+        }
+    }
+
     private func pokedexFilterBar(t: PMDAppTheme) -> some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 6) {
@@ -485,12 +569,15 @@ struct PMDWikiView: View {
                         pokedexFilter = f
                     } label: {
                         Text(f.rawValue)
-                            .font(.caption2.bold())
-                            .padding(.horizontal, 10)
-                            .padding(.vertical, 5)
-                            .background(pokedexFilter == f ? t.gold : t.cardBackground)
-                            .foregroundColor(pokedexFilter == f ? .black : t.primaryText)
-                            .cornerRadius(12)
+                            .font(.caption.bold())
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 7)
+                            .background(pokedexFilter == f ? t.gold : t.cardBackground, in: RoundedRectangle(cornerRadius: 10))
+                            .foregroundColor(pokedexFilter == f ? t.inkText : t.primaryText)
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 10)
+                                    .stroke(pokedexFilter == f ? t.gold : t.cardBorder.opacity(0.45), lineWidth: 1)
+                            )
                     }
                     .buttonStyle(.plain)
                 }
@@ -643,6 +730,20 @@ struct PMDWikiView: View {
         ItemImportButton(library: gameItems) {
             showingItemImporter = true
         }
+        HStack {
+            Text("\(filteredItems.count) items shown")
+                .font(.caption.bold())
+                .foregroundColor(t.accent)
+            Spacer()
+            if itemFilter != .all || !searchText.isEmpty {
+                Button("Reset filters") {
+                    itemFilter = .all
+                    searchText = ""
+                }
+                .font(.caption.bold())
+                .foregroundColor(t.gold)
+            }
+        }
         ForEach(filteredItems) { item in
             Button {
                 navPath.append(.item(item))
@@ -778,6 +879,52 @@ struct PMDWikiView: View {
     private func mechanicsListSection(t: PMDAppTheme) -> some View {
         FullPersonalityQuizView()
 
+        Text("Explorers of Sky Field Guides")
+            .font(.headline)
+            .foregroundColor(t.gold)
+            .frame(maxWidth: .infinity, alignment: .leading)
+        ForEach(filteredMechanicGuides) { guide in
+            VStack(alignment: .leading, spacing: 8) {
+                Label(guide.title, systemImage: guide.icon)
+                    .font(.subheadline.bold())
+                    .foregroundColor(t.accent)
+                Text(guide.summary)
+                    .font(.caption.bold())
+                    .foregroundColor(t.gold)
+                Text(guide.details)
+                    .font(.caption)
+                    .foregroundColor(t.primaryText)
+                    .lineSpacing(3)
+                    .fixedSize(horizontal: false, vertical: true)
+                let resolvedLinks = guide.relatedLinks.compactMap { name -> (String, WikiArticleTarget)? in
+                    guard let target = PMDWikiDatabase.resolveArticle(named: name) else { return nil }
+                    return (name, target)
+                }
+                if !resolvedLinks.isEmpty {
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 6) {
+                            ForEach(resolvedLinks, id: \.0) { title, target in
+                                Button {
+                                    navPath.append(target)
+                                } label: {
+                                    Label(title, systemImage: "arrow.right.circle.fill")
+                                        .font(.caption2.bold())
+                                        .padding(.horizontal, 9)
+                                        .padding(.vertical, 5)
+                                        .background(t.background, in: Capsule())
+                                        .foregroundColor(t.accent)
+                                        .overlay(Capsule().stroke(t.accent.opacity(0.5), lineWidth: 1))
+                                }
+                                .buttonStyle(.plain)
+                            }
+                        }
+                    }
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .pmdCard()
+        }
+
         Text("Luminous Spring Special Evolutions")
             .font(.headline)
             .foregroundColor(t.gold)
@@ -840,8 +987,20 @@ struct PMDWikiView: View {
 
     private var filteredItems: [WikiItemEntry] {
         let items = gameItems.entries + PMDWikiDatabase.items
-        return searchText.isEmpty ? items : items.filter {
-            $0.name.localizedCaseInsensitiveContains(searchText) || $0.fullArticle.localizedCaseInsensitiveContains(searchText) || $0.category.localizedCaseInsensitiveContains(searchText)
+        return items.filter { item in
+            itemFilter.matches(item) &&
+            (searchText.isEmpty ||
+             item.name.localizedCaseInsensitiveContains(searchText) ||
+             item.fullArticle.localizedCaseInsensitiveContains(searchText) ||
+             item.category.localizedCaseInsensitiveContains(searchText))
+        }
+    }
+
+    private var filteredMechanicGuides: [MechanicGuideEntry] {
+        searchText.isEmpty ? PMDExtraData.mechanicGuides : PMDExtraData.mechanicGuides.filter {
+            $0.title.localizedCaseInsensitiveContains(searchText) ||
+            $0.summary.localizedCaseInsensitiveContains(searchText) ||
+            $0.details.localizedCaseInsensitiveContains(searchText)
         }
     }
 
@@ -861,6 +1020,7 @@ struct PMDWikiView: View {
 struct WikiArticleDetailView: View {
     let target: WikiArticleTarget
     let onNavigate: (WikiArticleTarget) -> Void
+    var onDismissSheet: (() -> Void)? = nil
 
     @ObservedObject private var themeMgr = PMDThemeManager.shared
     @ObservedObject private var syncMgr = OfflineWikiSyncManager.shared
@@ -958,6 +1118,16 @@ struct WikiArticleDetailView: View {
         }
         .pmdCard()
 
+        if let reward = resolveWonderMailItem(for: item) {
+            Button {
+                onDismissSheet?()
+                PMDRouter.shared.openWonderMail(rewardItem: reward)
+            } label: {
+                Label("Generate Wonder Mail S for \(reward.name)", systemImage: "envelope.badge.fill")
+            }
+            .buttonStyle(PMDActionButtonStyle(prominent: true))
+        }
+
         articleSection(title: "In-Depth Item Mechanics", icon: "bag.fill", bodyText: item.fullArticle, accent: t.gold)
         if !item.howToGet.isEmpty { articleSection(title: "Where to Find / Farm", icon: "mappin.and.ellipse", bodyText: item.howToGet, accent: t.accent) }
         if item.id.hasPrefix("sky-") {
@@ -985,6 +1155,16 @@ struct WikiArticleDetailView: View {
             .foregroundColor(t.accent)
         }
         .pmdCard()
+
+        if let dungeonInfo = resolveWonderMailDungeon(for: d) {
+            Button {
+                onDismissSheet?()
+                PMDRouter.shared.openWonderMail(dungeonID: dungeonInfo.id, floor: min(2, dungeonInfo.maxFloor))
+            } label: {
+                Label("Generate Wonder Mail S in \(dungeonInfo.name)", systemImage: "envelope.badge.fill")
+            }
+            .buttonStyle(PMDActionButtonStyle(prominent: true))
+        }
 
         if !d.id.hasPrefix("atlas-") {
         articleSection(title: "Dungeon Overview", icon: "map.fill", bodyText: d.overview, accent: t.gold)
@@ -1078,6 +1258,34 @@ struct WikiArticleDetailView: View {
         .task {
             await syncMgr.fetchEmotionPortraits(for: p.id)
         }
+    }
+
+    private func resolveWonderMailItem(for item: WikiItemEntry) -> NamedID? {
+        if item.id.hasPrefix("sky-"),
+           let parsed = Int(item.id.dropFirst(4)),
+           (1...1399).contains(parsed) {
+            return NamedID(id: parsed, name: item.name)
+        }
+        if let exact = PMDGameData.items.first(where: { $0.name.caseInsensitiveCompare(item.name) == .orderedSame }) {
+            return exact
+        }
+        if let imported = SkyItemLibrary.shared.entries.first(where: { $0.name.caseInsensitiveCompare(item.name) == .orderedSame }),
+           imported.id.hasPrefix("sky-"),
+           let parsed = Int(imported.id.dropFirst(4)),
+           (1...1399).contains(parsed) {
+            return NamedID(id: parsed, name: imported.name)
+        }
+        return nil
+    }
+
+    private func resolveWonderMailDungeon(for d: WikiDungeonEntry) -> DungeonInfo? {
+        if let exact = PMDGameData.dungeons.first(where: { $0.name.caseInsensitiveCompare(d.name) == .orderedSame }) {
+            return exact
+        }
+        if d.name.hasPrefix("Zero Isle") {
+            return PMDGameData.dungeons.first { $0.name == "Zero Isle North" }
+        }
+        return nil
     }
 
     private var articleTitle: String {

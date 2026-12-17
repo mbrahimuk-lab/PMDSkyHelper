@@ -13,6 +13,15 @@ struct EvolutionRule: Identifiable {
     let requirement: String
 }
 
+struct MechanicGuideEntry: Identifiable, Hashable {
+    let id: String
+    let title: String
+    let icon: String
+    let summary: String
+    let details: String
+    let relatedLinks: [String]
+}
+
 struct StoryChapterGuide: Identifiable, Hashable {
     let id: Int
     let act: String
@@ -62,7 +71,7 @@ struct PMDExtraData {
     ]
 
     static let evolutions: [EvolutionRule] = [
-        EvolutionRule(id: 447, baseName: "Riolu", evolvedName: "Lucario", requirement: "2★ IQ (200+ IQ) + Sun Ribbon at Luminous Spring (Post-Darkrai for Hero/Partner)"),
+        EvolutionRule(id: 447, baseName: "Riolu", evolvedName: "Lucario", requirement: "2★ IQ (200+ IQ) + Sun Ribbon at Luminous Spring (Post-Darkrai + Marine Resort for Hero/Partner)"),
         EvolutionRule(id: 133, baseName: "Eevee", evolvedName: "Espeon / Umbreon / Leafeon / Glaceon", requirement: "2★ IQ + Sun Ribbon (Espeon) / Lunar Ribbon (Umbreon) / Moss Rock (Leafeon) / Frozen Rock (Glaceon)"),
         EvolutionRule(id: 25, baseName: "Pikachu", evolvedName: "Raichu", requirement: "Thunderstone at Luminous Spring"),
         EvolutionRule(id: 37, baseName: "Vulpix", evolvedName: "Ninetales", requirement: "Fire Stone at Luminous Spring"),
@@ -70,7 +79,64 @@ struct PMDExtraData {
         EvolutionRule(id: 231, baseName: "Phanpy", evolvedName: "Donphan", requirement: "Lv. 25 at Luminous Spring"),
         EvolutionRule(id: 300, baseName: "Skitty", evolvedName: "Delcatty", requirement: "Moon Stone at Luminous Spring"),
         EvolutionRule(id: 446, baseName: "Munchlax", evolvedName: "Snorlax", requirement: "2★ IQ (200+ IQ) at Luminous Spring"),
-        EvolutionRule(id: 64, baseName: "Kadabra / Haunter / Machoke / Graveler", evolvedName: "Alakazam / Gengar / Machamp / Golem", requirement: "Link Cable at Luminous Spring")
+        EvolutionRule(id: 64, baseName: "Kadabra / Haunter / Machoke / Graveler", evolvedName: "Alakazam / Gengar / Machamp / Golem", requirement: "Link Cable at Luminous Spring"),
+        EvolutionRule(id: 215, baseName: "Sneasel", evolvedName: "Weavile", requirement: "Razor Claw at Luminous Spring"),
+        EvolutionRule(id: 207, baseName: "Gligar", evolvedName: "Gliscor", requirement: "Razor Fang at Luminous Spring"),
+        EvolutionRule(id: 176, baseName: "Togetic", evolvedName: "Togekiss", requirement: "Shiny Stone at Luminous Spring"),
+        EvolutionRule(id: 233, baseName: "Porygon2", evolvedName: "Porygon-Z", requirement: "Dubious Disc + Link Cable at Luminous Spring"),
+        EvolutionRule(id: 349, baseName: "Feebas", evolvedName: "Milotic", requirement: "Beauty Scarf at Luminous Spring"),
+        EvolutionRule(id: 315, baseName: "Roselia", evolvedName: "Roserade", requirement: "Shiny Stone at Luminous Spring")
+    ]
+
+    static let mechanicGuides: [MechanicGuideEntry] = [
+        MechanicGuideEntry(
+            id: "spinda-cafe",
+            title: "Spinda’s Café, Drinks & Recycle Shop",
+            icon: "cup.and.saucer.fill",
+            summary: "Turn Gummis into huge IQ + stat boosts and recycle spare items for Prize Tickets.",
+            details: "Always blend Gummis at Spinda’s Juice Bar instead of eating them raw in dungeons. Blended Gummis grant extra IQ plus permanent HP/Atk/Def/SpA/SpD boosts, and can trigger a 'Feel the Miracle!' jackpot for +3–4 random stats or unlock a hidden dungeon.\n\nAt Wynaut’s Recycle Shop, trade unwanted items for Escape Orbs, Reviver Seeds, and Prize Tickets. Higher Recycle tiers unlock Golden/Prism Tickets for Joy Seeds, Golden Seeds, and rare exclusive items.",
+            relatedLinks: ["Wonder Gummi", "Blue Gummi", "Golden Seed"]
+        ),
+        MechanicGuideEntry(
+            id: "monster-houses",
+            title: "Monster Houses & Kecleon Shops",
+            icon: "exclamationmark.triangle.fill",
+            summary: "Survive room ambushes cleanly and never trigger an accidental Kecleon heist.",
+            details: "When stepping into a Monster House, retreat into the corridor immediately so enemies fight you one-by-one, or use a Foe-Hold Orb / Petrify Orb / Spurn Orb on Turn 1. Carrying a Pure Seed warps you straight to the stairs room.\n\nFor Kecleon Shops: always pay BEFORE leaving the carpet. Never use a Trawl Orb on a floor with a Kecleon Shop—pulling shop merchandise off the carpet instantly turns Level 99 double-speed Kecleon hostile!",
+            relatedLinks: ["Foe-Hold & Cleanse Orbs", "Pure Seed", "Escape, Luminous & Trawl Orbs"]
+        ),
+        MechanicGuideEntry(
+            id: "secret-slab-treasures",
+            title: "Secret Slab Legendaries & Seven Treasures",
+            icon: "sparkles",
+            summary: "Carry Secret Slab or Mystery Part in your Treasure Bag to spawn hidden legendaries.",
+            details: "Keep Secret Slab or Mystery Part inside your Treasure Bag (not Kangaskhan Storage) to spawn rare legendaries:\n• Mew — Mystery Jungle (3F–30F)\n• Celebi — Mystifying Forest (10F)\n• Lugia — Surrounded Sea (B18F)\n• Ho-Oh — Mt. Mistral (19F)\n• Latias — Happy Outlook (B19F) / Spacial Rift (B10F)\n• Latios — Midnight Forest (B24F) / Deep Spacial Rift (B5F)\n• Darkrai — Crevice Cave / Miracle Sea / Mt. Travail / Spacial Rift\n• Deoxys — Shimmer Hill (17F)\n\nEach Seven Treasures guardian dungeon drops a musical instrument (+15% recruitment to matching types when carried).",
+            relatedLinks: ["Secret Slab & Mystery Part", "Mystifying Forest", "Spacial Rift"]
+        ),
+        MechanicGuideEntry(
+            id: "hero-evolution",
+            title: "Unlocking Hero & Partner Evolution",
+            icon: "arrow.up.circle.fill",
+            summary: "Why Luminous Spring initially refuses your Hero and Partner—and how to unlock it.",
+            details: "Recruited teammates can evolve at Luminous Spring as soon as you graduate from Wigglytuff’s Guild (Ch. 21). However, your Hero and Partner remain locked by the distortion of space until you:\n1. Defeat Darkrai at Dark Crater (Ch. 27).\n2. Wait several in-game days until Manaphy returns and joins your team.\n3. Unlock Marine Resort (Ch. 28) via Manaphy.\n\nOnce Marine Resort is unlocked, both Hero and Partner can evolve at Luminous Spring normally.",
+            relatedLinks: ["Dark Crater", "Marine Resort", "Manaphy"]
+        ),
+        MechanicGuideEntry(
+            id: "traps-links",
+            title: "Move Linking, Belly & Dungeon Traps",
+            icon: "link",
+            summary: "Stack linked combos for boss melts while protecting your bag from Sticky & PP-Zero traps.",
+            details: "Visit Electivire Link Shop to link 2–4 moves together (e.g., Screech + Attack, Agility + Room Clear, or Focus Energy + Multi-Hit). Linked moves fire in one turn at extra Belly cost—pack Big Apples and Max Elixirs for long runs.\n\nWatch for common run-ending traps:\n• Sticky Trap: glues a random bag item—carry a Cleanse Orb.\n• PP-Zero Trap: drains one move to 0 PP—keep a Max Elixir handy.\n• Grudge Trap: makes enemies on the floor deal extra damage after KOs.\n• Pitfall Trap: drops you to the next floor (or knocks out teammates!). Equip Goggle Specs or eat an Eyedrop Seed to reveal all traps.",
+            relatedLinks: ["Cleanse Orb", "Max Elixir", "Goggle Specs"]
+        ),
+        MechanicGuideEntry(
+            id: "recruit-math",
+            title: "Recruitment Formula & Rank Tips",
+            icon: "heart.circle.fill",
+            summary: "How leader level, Golden Mask, Friend Bow, and Fast Friend stack in Explorers of Sky.",
+            details: "To recruit a wild Pokémon, your Team Leader must deliver the final blow from an adjacent tile while you have room in your 4-member party (and body size ≤ 4★). Total odds = Base Rate + Leader Level Bonus (up to +24% at Lv. 90+) + Held Item (+24% Golden Mask / Amber Tear, or +10% Friend Bow) + Matching Seven-Treasure Instrument (+15%) + Fast Friend IQ Skill (+1%).\n\nTip: Kecleon has a -33.9% base rate, so you need Lv. 90+ (+24%) AND a Golden Mask or Amber Tear (+24%) plus Fast Friend (+1%) to reach a ~15% shot!",
+            relatedLinks: ["Golden Mask / Amber Tear", "Friend Bow", "Zero Isle North / East / West"]
+        )
     ]
 
     static let fullWalkthrough: [StoryChapterGuide] = [

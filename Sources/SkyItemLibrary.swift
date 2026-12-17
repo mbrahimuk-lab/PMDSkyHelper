@@ -162,20 +162,27 @@ struct SkyDocumentPicker: UIViewControllerRepresentable {
 
 struct ItemImportButton: View {
     @ObservedObject var library: SkyItemLibrary
+    @ObservedObject private var themeMgr = PMDThemeManager.shared
     let onImportTap: () -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
+        let t = themeMgr.current
+        VStack(alignment: .leading, spacing: 8) {
             Button(action: onImportTap) {
                 Label(library.entries.isEmpty ? "Import Sky items from Files" :
                     "\(library.entries.count) game items offline · Replace", systemImage: "square.and.arrow.down")
-                    .frame(maxWidth: .infinity, alignment: .leading)
             }
+            .buttonStyle(PMDActionButtonStyle(prominent: library.entries.isEmpty, compact: true))
+
             if let msg = library.statusMessage {
                 Text(msg)
-                    .font(.caption)
-                    .foregroundColor(library.statusIsError ? .red : .green)
+                    .font(.caption.bold())
+                    .foregroundColor(library.statusIsError ? .red : t.accent)
                     .fixedSize(horizontal: false, vertical: true)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 6)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(t.cardBackground, in: RoundedRectangle(cornerRadius: 10))
             }
         }
     }

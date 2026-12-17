@@ -272,17 +272,17 @@ struct WonderMailDecoderCard: View {
                     }
                 } label: {
                     Label("Paste", systemImage: "doc.on.clipboard")
-                        .font(.caption.bold())
                 }
-                .buttonStyle(.bordered)
+                .buttonStyle(PMDActionButtonStyle(prominent: false, compact: true))
+                .fixedSize(horizontal: true, vertical: false)
 
                 Button {
                     showScanner = true
                 } label: {
                     Label("Scan", systemImage: "camera.viewfinder")
-                        .font(.caption.bold())
                 }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(PMDActionButtonStyle(prominent: true, compact: true))
+                .fixedSize(horizontal: true, vertical: false)
             }
 
             TextField("Paste or type 34-character Wonder Mail S...", text: $rawInput)
@@ -295,10 +295,8 @@ struct WonderMailDecoderCard: View {
                 runDecode()
             } label: {
                 Label("Decrypt & Inspect Code", systemImage: "lock.open.fill")
-                    .font(.caption.bold())
-                    .frame(maxWidth: .infinity)
             }
-            .buttonStyle(.borderedProminent)
+            .buttonStyle(PMDActionButtonStyle(prominent: true, compact: true))
 
             if let err = decodeError {
                 Text(err)
@@ -334,10 +332,8 @@ struct WonderMailDecoderCard: View {
                         DispatchQueue.main.asyncAfter(deadline: .now() + 2) { savedBanner = false }
                     } label: {
                         Label(savedBanner ? "Saved to History!" : "Save Decoded Mail", systemImage: "bookmark.fill")
-                            .font(.caption.bold())
-                            .frame(maxWidth: .infinity)
                     }
-                    .buttonStyle(.bordered)
+                    .buttonStyle(PMDActionButtonStyle(prominent: false, compact: true))
                 }
                 .padding(10)
                 .background(t.background)

@@ -1,10 +1,12 @@
 import SwiftUI
 
 private enum MailStyle {
-    static let ink = Color(red: 0.035, green: 0.07, blue: 0.14)
-    static let panel = Color(red: 0.09, green: 0.18, blue: 0.28)
-    static let gold = Color(red: 1, green: 0.84, blue: 0.35)
-    static let mint = Color(red: 0.48, green: 0.96, blue: 0.84)
+    static var ink: Color { PMDThemeManager.shared.current.background }
+    static var panel: Color { PMDThemeManager.shared.current.cardBackground }
+    static var gold: Color { PMDThemeManager.shared.current.gold }
+    static var mint: Color { PMDThemeManager.shared.current.accent }
+    static var text: Color { PMDThemeManager.shared.current.primaryText }
+    static var onGold: Color { PMDThemeManager.shared.current.inkText }
     static func name(_ c: Character) -> String {
         switch c {
         case "#": return "Hash"
@@ -23,14 +25,20 @@ private enum MailStyle {
 
 private struct MailButton: ButtonStyle {
     var accent: Bool = false
+    @ObservedObject private var themeMgr = PMDThemeManager.shared
     func makeBody(configuration: Configuration) -> some View {
+        let t = themeMgr.current
         configuration.label
             .font(.headline.bold())
             .multilineTextAlignment(.center)
             .padding(.horizontal, 6)
             .frame(maxWidth: .infinity, minHeight: 52)
-            .background(accent ? MailStyle.gold : MailStyle.panel, in: RoundedRectangle(cornerRadius: 12))
-            .foregroundColor(accent ? MailStyle.ink : .white)
+            .background(accent ? t.gold : t.cardBackground, in: RoundedRectangle(cornerRadius: 12))
+            .foregroundColor(accent ? t.inkText : t.primaryText)
+            .overlay(
+                RoundedRectangle(cornerRadius: 12)
+                    .stroke(accent ? Color.clear : t.cardBorder.opacity(0.32), lineWidth: 1)
+            )
             .opacity(configuration.isPressed ? 0.65 : 1)
     }
 }
@@ -74,7 +82,7 @@ private struct MailGroup: View {
                         Text(symbol == " " ? "–" : String(symbol))
                             .font(.system(size: 34, weight: .bold, design: .monospaced))
                             .frame(maxWidth: .infinity, minHeight: 55)
-                            .foregroundColor(index == p ? MailStyle.ink : .white)
+                            .foregroundColor(index == p ? MailStyle.onGold : MailStyle.text)
                             .background(index == p ? MailStyle.gold : MailStyle.panel,
                                         in: RoundedRectangle(cornerRadius: 8))
                     }
@@ -109,7 +117,7 @@ private struct MailOverview: View {
             Button { select(start) } label: {
                 Text(text).font(.system(.title2, design: .monospaced).bold())
                     .fixedSize().padding(.horizontal, 6).frame(minHeight: 46)
-                    .foregroundColor(g == 1 ? MailStyle.gold : .white)
+                    .foregroundColor(g == 1 ? MailStyle.gold : MailStyle.text)
                     .background(MailStyle.panel, in: RoundedRectangle(cornerRadius: 8))
             }.buttonStyle(.plain)
              .accessibilityLabel("Row \(row+1), group \(g+1), " + text.map(String.init).joined(separator: " "))
@@ -118,6 +126,7 @@ private struct MailOverview: View {
 }
 
 struct RescueConverterView: View {
+    @ObservedObject private var themeMgr = PMDThemeManager.shared
     let region: GameRegion
     let onSaveCode: (String, String) -> Void
     @SceneStorage("sosDraft54") private var draft = String(repeating: " ", count: 54)
@@ -175,7 +184,7 @@ struct RescueConverterView: View {
                         .font(.body)
                 }
             }
-            .foregroundColor(.white).padding()
+            .foregroundColor(MailStyle.text).padding()
         }
         .background(MailStyle.ink)
         .fullScreenCover(isPresented: $editing) {
@@ -226,6 +235,7 @@ struct RescueConverterView: View {
 
 private struct RescueEditor: View {
     @Environment(\.dismiss) private var dismiss
+    @ObservedObject private var themeMgr = PMDThemeManager.shared
     @Binding var draft: String
     @Binding var cursor: Int
     @AppStorage("largeRescueKeys") private var larger = false
@@ -273,7 +283,7 @@ private struct RescueEditor: View {
                                     .font(.system(size: larger ? 42 : 32, weight: .bold, design: .monospaced))
                                     .frame(maxWidth: .infinity, minHeight: larger ? 65 : 49)
                                     .background(MailStyle.panel, in: RoundedRectangle(cornerRadius: 9))
-                                    .foregroundColor(c.isLetter ? .white : c.isNumber ? MailStyle.mint : MailStyle.gold)
+                                    .foregroundColor(c.isLetter ? MailStyle.text : c.isNumber ? MailStyle.mint : MailStyle.gold)
                             }.buttonStyle(.plain).accessibilityLabel(MailStyle.name(c))
                         }
                     }
@@ -288,7 +298,7 @@ private struct RescueEditor: View {
                     .buttonStyle(MailButton(accent: true))
             }
         }
-        .foregroundColor(.white).padding(.horizontal, 12).padding(.bottom, 6)
+        .foregroundColor(MailStyle.text).padding(.horizontal, 12).padding(.bottom, 6)
         .background(MailStyle.ink.ignoresSafeArea())
         .confirmationDialog("Clear the entire SOS password?", isPresented: $clearing, titleVisibility: .visible) {
             Button("Clear password", role: .destructive) {
@@ -301,6 +311,7 @@ private struct RescueEditor: View {
 
 struct StepByStep3DSEntryView: View {
     @Environment(\.dismiss) private var dismiss
+    @ObservedObject private var themeMgr = PMDThemeManager.shared
     @AppStorage("mailGiantCharacter") private var giant = true
     @State private var index: Int
     @State private var overview = false
@@ -338,7 +349,7 @@ struct StepByStep3DSEntryView: View {
                                     Text(MailStyle.name(chars[index])).font(.title.bold()).padding(.bottom, 12)
                                 }
                                 .frame(maxWidth: .infinity)
-                                .foregroundColor(MailStyle.ink)
+                                .foregroundColor(MailStyle.onGold)
                                 .background(MailStyle.gold, in: RoundedRectangle(cornerRadius: 20))
                             }.buttonStyle(.plain)
                              .accessibilityLabel("\(MailStyle.name(chars[index])), character \(index+1) of \(chars.count)")
@@ -363,7 +374,7 @@ struct StepByStep3DSEntryView: View {
                 Text("This saved password has an unexpected length. Check the original code.").font(.title2)
             }
         }
-        .foregroundColor(.white).padding(.horizontal, 12).padding(.bottom, 8)
+        .foregroundColor(MailStyle.text).padding(.horizontal, 12).padding(.bottom, 8)
         .background(MailStyle.ink.ignoresSafeArea())
         .onChange(of: index) { position in
             if UIAccessibility.isVoiceOverRunning {

@@ -30,9 +30,38 @@ enum MainTab: Int, CaseIterable, Identifiable {
     }
 }
 
+final class PMDRouter: ObservableObject {
+    static let shared = PMDRouter()
+
+    @Published var activeTab: MainTab = .rescue
+    @Published var pendingDungeonID: Int?
+    @Published var pendingFloor: Int?
+    @Published var pendingRewardItem: NamedID?
+    @Published var pendingRequestID: UUID?
+
+    func openWonderMail(dungeonID: Int? = nil, floor: Int? = nil, rewardItem: NamedID? = nil) {
+        pendingDungeonID = dungeonID
+        pendingFloor = floor
+        pendingRewardItem = rewardItem
+        pendingRequestID = UUID()
+        activeTab = .wonderMail
+    }
+
+    func consumeWonderMailPrefill() -> (dungeonID: Int?, floor: Int?, rewardItem: NamedID?)? {
+        guard pendingRequestID != nil else { return nil }
+        let payload = (pendingDungeonID, pendingFloor, pendingRewardItem)
+        pendingDungeonID = nil
+        pendingFloor = nil
+        pendingRewardItem = nil
+        pendingRequestID = nil
+        return payload
+    }
+}
+
 struct ContentView: View {
     @ObservedObject private var themeMgr = PMDThemeManager.shared
     @ObservedObject private var syncMgr = OfflineWikiSyncManager.shared
+    @ObservedObject private var router = PMDRouter.shared
 
     @AppStorage("selectedRegion") private var selectedRegionRaw: String = GameRegion.europe.rawValue
     @AppStorage("savedCodesJSON") private var savedCodesJSON: String = "[]"
@@ -40,7 +69,6 @@ struct ContentView: View {
     @AppStorage("teamPartnerDexID") private var partnerDexID: Int = 447
     @AppStorage("teamName") private var teamName: String = "Team Poképals"
 
-    @State private var activeTab: MainTab = .rescue
     @State private var showTeamCustomizer: Bool = false
 
     private var selectedRegion: Binding<GameRegion> {
@@ -190,7 +218,7 @@ struct ContentView: View {
 
     @ViewBuilder
     private var activeTabContent: some View {
-        switch activeTab {
+        switch router.activeTab {
         case .rescue:
             RescueConverterView(
                 region: selectedRegion.wrappedValue,
@@ -224,11 +252,11 @@ struct ContentView: View {
     private func bottomNavBar(t: PMDAppTheme) -> some View {
         HStack(spacing: 4) {
             ForEach(MainTab.allCases) { tab in
-                let isSelected = activeTab == tab
+                let isSelected = router.activeTab == tab
                 Button {
                     UIImpactFeedbackGenerator(style: .light).impactOccurred()
                     withAnimation(.easeInOut(duration: 0.16)) {
-                        activeTab = tab
+                        router.activeTab = tab
                     }
                 } label: {
                     VStack(spacing: 3) {
@@ -250,14 +278,9 @@ struct ContentView: View {
                             .lineLimit(1)
                     }
                     .frame(maxWidth: .infinity)
-                    .padding(.vertical, 7)
-                    .background(isSelected ? t.accent.opacity(0.22) : Color.clear)
-                    .foregroundColor(isSelected ? t.gold : t.secondaryText)
-                    .cornerRadius(10)
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 10)
-                            .stroke(isSelected ? t.gold.opacity(0.75) : Color.clear, lineWidth: 1.2)
-                    )
+                    .padding(.vertical, 8)
+                    .background(isSelected ? t.gold : Color.clear, in: RoundedRectangle(cornerRadius: 10))
+                    .foregroundColor(isSelected ? t.inkText : t.secondaryText)
                 }
                 .buttonStyle(.plain)
             }
@@ -341,6 +364,8 @@ struct TeamBadgeCustomizerSheet: View {
 // MARK: - Tab 2: Wonder Mail S Generator
 struct WonderMailGeneratorView: View {
     @Environment(\.colorScheme) private var scheme
+    @ObservedObject private var router = PMDRouter.shared
+    @ObservedObject private var themeMgr = PMDThemeManager.shared
     let region: GameRegion
     let onSaveCode: (String, String) -> Void
 
@@ -353,6 +378,7 @@ struct WonderMailGeneratorView: View {
     @State private var rewardType: RewardType = .item
     @State private var rewardItem: NamedID = PMDGameData.items.first(where: { $0.id == 93 }) ?? PMDGameData.items[0]
     @State private var generatedCode: String = ""
+    @State private var prefillBanner: String = ""
     @State private var show3DSHelper: Bool = false
     @State private var copiedBanner: Bool = false
     @State private var savedBanner: Bool = false
@@ -362,7 +388,28 @@ struct WonderMailGeneratorView: View {
             VStack(spacing: 14) {
                 if region == .japan {
                     Text("This generator supports European and North American Sky passwords. Select the region on your game cartridge.")
+                        .pmdCard()
                 } else {
+                    if !prefillBanner.isEmpty {
+                        HStack(spacing: 8) {
+                            Image(systemName: "sparkles")
+                                .foregroundColor(themeMgr.current.gold)
+                            Text(prefillBanner)
+                                .font(.caption.bold())
+                                .foregroundColor(themeMgr.current.primaryText)
+                            Spacer()
+                            Button {
+                                prefillBanner = ""
+                            } label: {
+                                Image(systemName: "xmark.circle.fill")
+                                    .foregroundColor(themeMgr.current.secondaryText)
+                            }
+                            .buttonStyle(.plain)
+                        }
+                        .padding(10)
+                        .background(themeMgr.current.cardBackground, in: RoundedRectangle(cornerRadius: 12))
+                        .overlay(RoundedRectangle(cornerRadius: 12).stroke(themeMgr.current.gold.opacity(0.6), lineWidth: 1.2))
+                    }
                     presetsCard
                     parametersCard
                 }
@@ -372,6 +419,8 @@ struct WonderMailGeneratorView: View {
             }
             .padding()
         }
+        .onAppear { applyPendingPrefill() }
+        .onChange(of: router.pendingRequestID) { _ in applyPendingPrefill() }
         .onChange(of: region) { _ in generatedCode = "" }
         .sheet(isPresented: $show3DSHelper) {
             StepByStep3DSEntryView(title: "3DS Wonder Mail Entry", formattedCode: generatedCode, groupSize: 5)
@@ -476,15 +525,9 @@ struct WonderMailGeneratorView: View {
             Button {
                 generateCode()
             } label: {
-                HStack {
-                    Spacer()
-                    Label("Generate Wonder Mail S", systemImage: "sparkles")
-                        .bold()
-                    Spacer()
-                }
-                .padding(.vertical, 6)
+                Label("Generate Wonder Mail S", systemImage: "sparkles")
             }
-            .buttonStyle(.borderedProminent)
+            .buttonStyle(PMDActionButtonStyle(prominent: true))
         }
         .pmdCard()
     }
@@ -507,31 +550,27 @@ struct WonderMailGeneratorView: View {
                 Button {
                     show3DSHelper = true
                 } label: {
-                    Label("3DS Entry Mode", systemImage: "hand.tap.fill")
-                        .font(.caption.bold())
-                        .frame(maxWidth: .infinity)
+                    Label("3DS Entry", systemImage: "hand.tap.fill")
                 }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(PMDActionButtonStyle(prominent: true, compact: true))
 
                 Button {
                     UIPasteboard.general.string = generatedCode
                     copiedBanner = true
                     DispatchQueue.main.asyncAfter(deadline: .now() + 2) { copiedBanner = false }
                 } label: {
-                    Label(copiedBanner ? "Copied!" : "Copy", systemImage: "doc.on.doc")
-                        .font(.caption.bold())
+                    Label(copiedBanner ? "Copied" : "Copy", systemImage: "doc.on.doc")
                 }
-                .buttonStyle(.bordered)
+                .buttonStyle(PMDActionButtonStyle(prominent: false, compact: true))
 
                 Button {
                     onSaveCode("\(rewardItem.name) • \(dungeon.name) B\(floor)F", generatedCode)
                     savedBanner = true
                     DispatchQueue.main.asyncAfter(deadline: .now() + 2) { savedBanner = false }
                 } label: {
-                    Label(savedBanner ? "Saved!" : "Save", systemImage: "bookmark")
-                        .font(.caption.bold())
+                    Label(savedBanner ? "Saved" : "Save", systemImage: "bookmark")
                 }
-                .buttonStyle(.bordered)
+                .buttonStyle(PMDActionButtonStyle(prominent: false, compact: true))
             }
         }
         .pmdCard()
@@ -552,6 +591,26 @@ struct WonderMailGeneratorView: View {
         .padding(10)
         .background(PMDTheme.background(scheme))
         .cornerRadius(10)
+    }
+
+    private func applyPendingPrefill() {
+        guard let payload = router.consumeWonderMailPrefill() else { return }
+        if let dID = payload.dungeonID,
+           let matchedDungeon = PMDGameData.dungeons.first(where: { $0.id == dID }) {
+            dungeon = matchedDungeon
+            let targetFloor = payload.floor ?? min(2, matchedDungeon.maxFloor)
+            floor = min(max(targetFloor, 1), max(matchedDungeon.maxFloor, 1))
+        } else if let targetFloor = payload.floor {
+            floor = min(max(targetFloor, 1), max(dungeon.maxFloor, 1))
+        }
+        if let item = payload.rewardItem {
+            rewardType = .item
+            rewardItem = item
+        }
+        prefillBanner = "Pre-filled: \(rewardItem.name) • \(dungeon.name) B\(floor)F"
+        if region != .japan {
+            generateCode()
+        }
     }
 
     private func applyPreset(_ preset: MissionPreset) {
@@ -698,22 +757,20 @@ struct SavedHistoryView: View {
                 .background(PMDTheme.background(scheme))
                 .cornerRadius(8)
 
-            HStack {
+            HStack(spacing: 8) {
                 Button {
                     activeEntryFor3DS = entry
                 } label: {
                     Label("3DS Entry Mode", systemImage: "hand.tap.fill")
-                        .font(.caption.bold())
                 }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(PMDActionButtonStyle(prominent: true, compact: true))
 
                 Button {
                     UIPasteboard.general.string = entry.code
                 } label: {
                     Label("Copy", systemImage: "doc.on.doc")
-                        .font(.caption.bold())
                 }
-                .buttonStyle(.bordered)
+                .buttonStyle(PMDActionButtonStyle(prominent: false, compact: true))
             }
         }
         .pmdCard()

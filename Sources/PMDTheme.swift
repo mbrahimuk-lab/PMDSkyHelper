@@ -21,19 +21,19 @@ enum PMDAppTheme: String, CaseIterable, Identifiable {
 
     var backgroundTop: Color {
         switch self {
-        case .timeGear:       return Color(red: 0.03, green: 0.06, blue: 0.14)
-        case .guildParchment: return Color(red: 0.96, green: 0.91, blue: 0.80)
-        case .hiddenLand:     return Color(red: 0.04, green: 0.11, blue: 0.11)
-        case .temporalTower:  return Color(red: 0.06, green: 0.04, blue: 0.14)
+        case .timeGear:       return Color(red: 0.035, green: 0.07, blue: 0.14)
+        case .guildParchment: return Color(red: 0.96, green: 0.92, blue: 0.83)
+        case .hiddenLand:     return Color(red: 0.035, green: 0.10, blue: 0.095)
+        case .temporalTower:  return Color(red: 0.06, green: 0.04, blue: 0.13)
         }
     }
 
     var backgroundBottom: Color {
         switch self {
-        case .timeGear:       return Color(red: 0.07, green: 0.15, blue: 0.28)
-        case .guildParchment: return Color(red: 0.89, green: 0.81, blue: 0.67)
-        case .hiddenLand:     return Color(red: 0.08, green: 0.21, blue: 0.18)
-        case .temporalTower:  return Color(red: 0.14, green: 0.09, blue: 0.28)
+        case .timeGear:       return Color(red: 0.055, green: 0.11, blue: 0.20)
+        case .guildParchment: return Color(red: 0.91, green: 0.84, blue: 0.72)
+        case .hiddenLand:     return Color(red: 0.06, green: 0.16, blue: 0.145)
+        case .temporalTower:  return Color(red: 0.11, green: 0.075, blue: 0.22)
         }
     }
 
@@ -41,28 +41,37 @@ enum PMDAppTheme: String, CaseIterable, Identifiable {
 
     var cardBackground: Color {
         switch self {
-        case .timeGear:       return Color(red: 0.065, green: 0.115, blue: 0.225).opacity(0.94)
-        case .guildParchment: return Color(red: 0.99, green: 0.965, blue: 0.91).opacity(0.96)
-        case .hiddenLand:     return Color(red: 0.075, green: 0.175, blue: 0.165).opacity(0.94)
-        case .temporalTower:  return Color(red: 0.105, green: 0.08, blue: 0.21).opacity(0.94)
+        case .timeGear:       return Color(red: 0.09, green: 0.18, blue: 0.28)
+        case .guildParchment: return Color(red: 0.995, green: 0.975, blue: 0.93)
+        case .hiddenLand:     return Color(red: 0.085, green: 0.20, blue: 0.185)
+        case .temporalTower:  return Color(red: 0.13, green: 0.10, blue: 0.25)
+        }
+    }
+
+    var panelSurface: Color {
+        switch self {
+        case .timeGear:       return Color(red: 0.125, green: 0.235, blue: 0.355)
+        case .guildParchment: return Color(red: 0.92, green: 0.85, blue: 0.73)
+        case .hiddenLand:     return Color(red: 0.12, green: 0.26, blue: 0.235)
+        case .temporalTower:  return Color(red: 0.18, green: 0.14, blue: 0.33)
         }
     }
 
     var innerBezel: Color {
         switch self {
-        case .timeGear:       return Color(red: 0.03, green: 0.06, blue: 0.13)
-        case .guildParchment: return Color(red: 0.56, green: 0.36, blue: 0.18)
-        case .hiddenLand:     return Color(red: 0.04, green: 0.10, blue: 0.09)
-        case .temporalTower:  return Color(red: 0.05, green: 0.04, blue: 0.12)
+        case .timeGear:       return Color(red: 0.045, green: 0.095, blue: 0.175)
+        case .guildParchment: return Color(red: 0.62, green: 0.42, blue: 0.20)
+        case .hiddenLand:     return Color(red: 0.045, green: 0.12, blue: 0.11)
+        case .temporalTower:  return Color(red: 0.07, green: 0.05, blue: 0.16)
         }
     }
 
     var cardBorder: Color {
         switch self {
-        case .timeGear:       return Color(red: 0.25, green: 0.90, blue: 0.98)
-        case .guildParchment: return Color(red: 0.78, green: 0.52, blue: 0.14)
-        case .hiddenLand:     return Color(red: 0.32, green: 0.88, blue: 0.66)
-        case .temporalTower:  return Color(red: 0.64, green: 0.56, blue: 1.00)
+        case .timeGear:       return Color(red: 0.48, green: 0.96, blue: 0.84)
+        case .guildParchment: return Color(red: 0.14, green: 0.48, blue: 0.44)
+        case .hiddenLand:     return Color(red: 0.46, green: 0.94, blue: 0.72)
+        case .temporalTower:  return Color(red: 0.70, green: 0.64, blue: 1.00)
         }
     }
 
@@ -70,19 +79,23 @@ enum PMDAppTheme: String, CaseIterable, Identifiable {
 
     var gold: Color {
         switch self {
-        case .timeGear:       return Color(red: 0.98, green: 0.80, blue: 0.28)
-        case .guildParchment: return Color(red: 0.76, green: 0.45, blue: 0.06)
-        case .hiddenLand:     return Color(red: 0.96, green: 0.76, blue: 0.30)
-        case .temporalTower:  return Color(red: 0.88, green: 0.91, blue: 1.00)
+        case .timeGear:       return Color(red: 1.0, green: 0.84, blue: 0.35)
+        case .guildParchment: return Color(red: 0.74, green: 0.46, blue: 0.05)
+        case .hiddenLand:     return Color(red: 0.98, green: 0.82, blue: 0.34)
+        case .temporalTower:  return Color(red: 1.0, green: 0.84, blue: 0.42)
         }
     }
 
     var primaryText: Color {
-        isLight ? Color(red: 0.18, green: 0.12, blue: 0.07) : Color.white
+        isLight ? Color(red: 0.14, green: 0.10, blue: 0.06) : Color.white
     }
 
     var secondaryText: Color {
-        isLight ? Color(red: 0.44, green: 0.33, blue: 0.22) : Color.white.opacity(0.75)
+        isLight ? Color(red: 0.40, green: 0.31, blue: 0.21) : Color.white.opacity(0.76)
+    }
+
+    var inkText: Color {
+        isLight ? Color.white : backgroundTop
     }
 }
 
@@ -107,39 +120,46 @@ struct PMDTheme {
     static func gold(_ scheme: ColorScheme) -> Color { current.gold }
 }
 
-// Atmospheric Explorers of Sky Backdrop with glowing Time Gear motes
+struct PMDActionButtonStyle: ButtonStyle {
+    var prominent: Bool = false
+    var compact: Bool = false
+    @ObservedObject private var themeMgr = PMDThemeManager.shared
+
+    func makeBody(configuration: Configuration) -> some View {
+        let t = themeMgr.current
+        configuration.label
+            .font(compact ? .caption.bold() : .headline.bold())
+            .multilineTextAlignment(.center)
+            .padding(.horizontal, compact ? 12 : 14)
+            .frame(maxWidth: .infinity, minHeight: compact ? 38 : 48)
+            .background(
+                prominent ? t.gold : t.panelSurface,
+                in: RoundedRectangle(cornerRadius: 12)
+            )
+            .foregroundColor(prominent ? t.inkText : t.primaryText)
+            .overlay(
+                RoundedRectangle(cornerRadius: 12)
+                    .stroke(prominent ? t.gold : t.cardBorder.opacity(0.45), lineWidth: prominent ? 0 : 1.1)
+            )
+            .opacity(configuration.isPressed ? 0.68 : 1.0)
+    }
+}
+
 struct PMDAtmosphericBackground: View {
     @ObservedObject private var themeMgr = PMDThemeManager.shared
 
     var body: some View {
         let t = themeMgr.current
-        ZStack {
-            LinearGradient(colors: [t.backgroundTop, t.backgroundBottom], startPoint: .topLeading, endPoint: .bottomTrailing)
-                .ignoresSafeArea()
-
-            // Subtle decorative Time Gear watermark & floating luminous motes
-            GeometryReader { geo in
-                Image(systemName: "gearshape.2.fill")
-                    .font(.system(size: 240))
-                    .foregroundColor(t.accent.opacity(t.isLight ? 0.05 : 0.06))
-                    .position(x: geo.size.width * 0.85, y: geo.size.height * 0.18)
-
-                ForEach(0..<14, id: \.self) { i in
-                    Circle()
-                        .fill(i % 2 == 0 ? t.accent.opacity(0.16) : t.gold.opacity(0.14))
-                        .frame(width: CGFloat((i % 3 + 1) * 4), height: CGFloat((i % 3 + 1) * 4))
-                        .position(
-                            x: CGFloat((i * 73) % max(Int(geo.size.width), 1)),
-                            y: CGFloat((i * 137) % max(Int(geo.size.height), 1))
-                        )
-                }
-            }
-            .ignoresSafeArea()
-        }
+        LinearGradient(
+            colors: [t.backgroundTop, t.backgroundBottom],
+            startPoint: .top,
+            endPoint: .bottom
+        )
+        .ignoresSafeArea()
     }
 }
 
-// Authentic DS-Era Double-Bevel PMD Dialog Box Frame with Corner Rivets
+// High-Contrast Tactile PMD Panel Card (aligned with the Rescue keypad design language)
 struct PMDDialogBoxModifier: ViewModifier {
     @ObservedObject private var themeMgr = PMDThemeManager.shared
 
@@ -148,40 +168,15 @@ struct PMDDialogBoxModifier: ViewModifier {
         content
             .padding(14)
             .background(
-                ZStack {
-                    RoundedRectangle(cornerRadius: 12)
-                        .fill(t.cardBackground)
-
-                    // Inner DS border groove
-                    RoundedRectangle(cornerRadius: 10)
-                        .stroke(t.innerBezel, lineWidth: 3)
-                        .padding(2)
-
-                    // Outer metallic gold/cyan trim
-                    RoundedRectangle(cornerRadius: 12)
-                        .strokeBorder(
-                            LinearGradient(
-                                colors: [t.gold, t.cardBorder, t.gold.opacity(0.85)],
-                                startPoint: .topLeading,
-                                endPoint: .bottomTrailing
-                            ),
-                            lineWidth: 1.8
-                        )
-                }
+                RoundedRectangle(cornerRadius: 14)
+                    .fill(t.cardBackground)
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 14)
+                            .strokeBorder(t.cardBorder.opacity(t.isLight ? 0.35 : 0.32), lineWidth: 1.2)
+                    )
             )
-            .overlay(alignment: .topLeading) { cornerRivet(t) }
-            .overlay(alignment: .topTrailing) { cornerRivet(t) }
-            .overlay(alignment: .bottomLeading) { cornerRivet(t) }
-            .overlay(alignment: .bottomTrailing) { cornerRivet(t) }
             .foregroundColor(t.primaryText)
-            .shadow(color: Color.black.opacity(t.isLight ? 0.12 : 0.42), radius: 7, x: 0, y: 4)
-    }
-
-    private func cornerRivet(_ t: PMDAppTheme) -> some View {
-        Circle()
-            .fill(t.gold)
-            .frame(width: 4.5, height: 4.5)
-            .padding(5)
+            .shadow(color: Color.black.opacity(t.isLight ? 0.08 : 0.28), radius: 6, x: 0, y: 3)
     }
 }
 
