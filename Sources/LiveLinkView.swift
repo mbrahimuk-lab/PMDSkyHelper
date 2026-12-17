@@ -116,17 +116,31 @@ private enum Gen4TypeChart {
     }
 }
 
+private struct LiveLogEntry: Identifiable, Hashable {
+    let id: Int
+    let message: SkyLogMessage
+}
+
 private final class SkyReceiver: ObservableObject {
     @Published var status = "Off"
     @Published var active = false
     @Published var packet: SkyPacket?
     @Published var lastSnapshot: SkyPacket?
+    @Published var logHistory: [LiveLogEntry] = []
     private var listener: NWListener?
     private var peer: NWConnection?
     private var expiry: DispatchWorkItem?
+    private var nextLogID = 1
+    private var lastLogWindow: [String] = []
+    private var lastDungeonFloor: (Int, Int)?
 
     var displayPacket: SkyPacket? { packet ?? lastSnapshot }
     var isLiveSignal: Bool { packet != nil }
+
+    func clearLog() {
+        logHistory.removeAll()
+        lastLogWindow.removeAll()
+    }
 
     func start() {
         guard listener == nil else { return }
@@ -137,6 +151,7 @@ private final class SkyReceiver: ObservableObject {
             listener = server
             active = true
             status = "Starting…"
+            UIApplication.shared.isIdleTimerDisabled = true
             server.stateUpdateHandler = { [weak self, weak server] state in
                 guard let self, let server, self.listener === server else { return }
                 switch state {
@@ -160,6 +175,48 @@ private final class SkyReceiver: ObservableObject {
         } catch { stop(error.localizedDescription) }
     }
 
+    private func ingestPacket(_ next: SkyPacket) {
+        if lastDungeonFloor?.0 != next.dungeon || lastDungeonFloor?.1 != next.floor {
+            let info = PMDGameData.dungeons.first { $0.id == next.dungeon }
+            let dName = info?.name ?? "Dungeon #\(next.dungeon)"
+            let floorText = next.dungeon == 1 ? "B\(next.floor)F" : "\(next.floor)F"
+            let banner = SkyLogMessage(rawText: "[CS:Q]Entered \(dName) \(floorText).[CR]", startsGroup: true)
+            appendLog(banner)
+            lastDungeonFloor = (next.dungeon, next.floor)
+        }
+
+        if !next.logMessages.isEmpty {
+            let incoming = next.logMessages.map(\.rawText)
+            if incoming != lastLogWindow {
+                // Find longest suffix of lastLogWindow that matches a prefix of incoming
+                var overlap = 0
+                let maxCheck = min(lastLogWindow.count, incoming.count)
+                if maxCheck > 0 {
+                    for k in stride(from: maxCheck, through: 1, by: -1) {
+                        if Array(lastLogWindow.suffix(k)) == Array(incoming.prefix(k)) {
+                            overlap = k
+                            break
+                        }
+                    }
+                }
+                for msg in next.logMessages.dropFirst(overlap) {
+                    if logHistory.last?.message.rawText != msg.rawText {
+                        appendLog(msg)
+                    }
+                }
+                lastLogWindow = incoming
+            }
+        }
+    }
+
+    private func appendLog(_ msg: SkyLogMessage) {
+        logHistory.append(LiveLogEntry(id: nextLogID, message: msg))
+        nextLogID += 1
+        if logHistory.count > 40 {
+            logHistory.removeFirst(logHistory.count - 40)
+        }
+    }
+
     private func receive(_ connection: NWConnection) {
         connection.receiveMessage { [weak self, weak connection] data, _, _, error in
             guard let self, let connection, self.peer === connection else { return }
@@ -169,6 +226,7 @@ private final class SkyReceiver: ObservableObject {
                 if delta > 0 && delta < 0x80000000 {
                     self.packet = next
                     self.lastSnapshot = next
+                    self.ingestPacket(next)
                     self.status = "Receiving"
                     self.scheduleExpiry()
                 }
@@ -202,6 +260,7 @@ private final class SkyReceiver: ObservableObject {
         listener = nil
         active = false
         status = message
+        UIApplication.shared.isIdleTimerDisabled = false
     }
 }
 
@@ -575,102 +634,354 @@ private struct DungeonBiomePalette {
     }
 }
 
+/* Authentic Explorers of Sky navy dialog chrome + rich color-coded text */
+private enum ExplorersChrome {
+    static let windowFill = LinearGradient(
+        colors: [
+            Color(red: 0.05, green: 0.11, blue: 0.25),
+            Color(red: 0.08, green: 0.18, blue: 0.39)
+        ],
+        startPoint: .top,
+        endPoint: .bottom
+    )
+    static let mapBackdrop = Color(red: 0.03, green: 0.07, blue: 0.15)
+    static let outerBorder = Color(red: 0.44, green: 0.78, blue: 1.00)
+    static let innerBorder = Color(red: 0.80, green: 0.93, blue: 1.00)
+    static let goldAccent  = Color(red: 1.00, green: 0.84, blue: 0.36)
+    static let hpGreen     = Color(red: 0.22, green: 0.92, blue: 0.44)
+    static let hpYellow    = Color(red: 1.00, green: 0.84, blue: 0.24)
+    static let hpRed       = Color(red: 1.00, green: 0.32, blue: 0.30)
+    static let mapFloor    = Color(red: 0.22, green: 0.66, blue: 0.96)
+    static let mapEdge     = Color(red: 0.56, green: 0.88, blue: 1.00)
+
+    static func color(for token: SkyLogColor) -> Color {
+        switch token {
+        case .white:  return .white
+        case .cyan:   return Color(red: 0.44, green: 0.92, blue: 1.00)
+        case .yellow: return Color(red: 1.00, green: 0.90, blue: 0.36)
+        case .green:  return Color(red: 0.42, green: 0.98, blue: 0.58)
+        case .red:    return Color(red: 1.00, green: 0.44, blue: 0.44)
+        case .gold:   return Color(red: 1.00, green: 0.82, blue: 0.40)
+        }
+    }
+
+    static func styledText(for message: SkyLogMessage) -> Text {
+        let segs = message.segments
+        if segs.isEmpty { return Text("") }
+        return segs.reduce(Text("")) { acc, seg in
+            acc + Text(seg.text).foregroundColor(color(for: seg.color))
+        }
+    }
+}
+
+private struct ExplorersWindowModifier: ViewModifier {
+    var cornerRadius: CGFloat = 10
+    func body(content: Content) -> some View {
+        content
+            .background(ExplorersChrome.windowFill, in: RoundedRectangle(cornerRadius: cornerRadius))
+            .overlay(
+                RoundedRectangle(cornerRadius: cornerRadius)
+                    .stroke(ExplorersChrome.outerBorder.opacity(0.9), lineWidth: 2.0)
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: max(cornerRadius - 2.5, 4))
+                    .stroke(ExplorersChrome.innerBorder.opacity(0.45), lineWidth: 0.9)
+                    .padding(2.5)
+            )
+            .shadow(color: Color.black.opacity(0.45), radius: 6, x: 0, y: 3)
+    }
+}
+
+private extension View {
+    func explorersWindow(cornerRadius: CGFloat = 10) -> some View {
+        modifier(ExplorersWindowModifier(cornerRadius: cornerRadius))
+    }
+}
+
+private struct ExplorersHPBar: View {
+    let hp: Int
+    let maxHP: Int
+    var height: CGFloat = 7
+
+    var body: some View {
+        let ratio = maxHP > 0 ? min(max(Double(hp) / Double(maxHP), 0), 1) : 0
+        let fill: Color = ratio > 0.5 ? ExplorersChrome.hpGreen : (ratio > 0.25 ? ExplorersChrome.hpYellow : ExplorersChrome.hpRed)
+        GeometryReader { geo in
+            ZStack(alignment: .leading) {
+                RoundedRectangle(cornerRadius: 2)
+                    .fill(Color.black.opacity(0.72))
+                RoundedRectangle(cornerRadius: 1.5)
+                    .fill(
+                        LinearGradient(
+                            colors: [fill, fill.opacity(0.75)],
+                            startPoint: .top,
+                            endPoint: .bottom
+                        )
+                    )
+                    .frame(width: max(geo.size.width * CGFloat(ratio), hp > 0 ? 2 : 0))
+                    .padding(1)
+            }
+            .overlay(
+                RoundedRectangle(cornerRadius: 2)
+                    .stroke(Color.white.opacity(0.55), lineWidth: 0.8)
+            )
+        }
+        .frame(height: height)
+    }
+}
+
+private struct ExplorersMessageLogBox: View {
+    let entries: [LiveLogEntry]
+    let isPreview: Bool
+    let onClear: () -> Void
+
+    private static let previewEntries: [LiveLogEntry] = [
+        LiveLogEntry(id: -1, message: SkyLogMessage(rawText: "[CS:Q]Entered Beach Cave B3F.[CR]", startsGroup: true)),
+        LiveLogEntry(id: -2, message: SkyLogMessage(rawText: "[CS:C]Shinx[CR] used [CS:M]Spark[CR]!", startsGroup: true)),
+        LiveLogEntry(id: -3, message: SkyLogMessage(rawText: "[CS:N]Krabby[CR] took 42 damage! It's super effective!", startsGroup: false)),
+        LiveLogEntry(id: -4, message: SkyLogMessage(rawText: "[CS:C]Skitty[CR] picked up the [CS:I]Oran Berry[CR].", startsGroup: true))
+    ]
+
+    var body: some View {
+        let shown = entries.isEmpty && isPreview ? Self.previewEntries : entries
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 6) {
+                Image(systemName: "text.bubble.fill")
+                    .font(.system(size: 10, weight: .bold))
+                    .foregroundColor(ExplorersChrome.goldAccent)
+                Text("MESSAGE LOG")
+                    .font(.system(size: 10, weight: .heavy, design: .rounded))
+                    .tracking(0.8)
+                    .foregroundColor(ExplorersChrome.goldAccent)
+                Spacer()
+                if !entries.isEmpty {
+                    Text("\(entries.count)")
+                        .font(.system(size: 9, weight: .bold).monospacedDigit())
+                        .foregroundColor(.white.opacity(0.7))
+                    Button("Clear", action: onClear)
+                        .font(.system(size: 9, weight: .bold))
+                        .foregroundColor(ExplorersChrome.outerBorder)
+                        .buttonStyle(.plain)
+                } else if isPreview {
+                    Text("Sample DS log")
+                        .font(.system(size: 9, weight: .semibold))
+                        .foregroundColor(.white.opacity(0.65))
+                }
+            }
+            .padding(.horizontal, 10)
+            .padding(.top, 7)
+            .padding(.bottom, 5)
+
+            Rectangle()
+                .fill(ExplorersChrome.outerBorder.opacity(0.35))
+                .frame(height: 1)
+                .padding(.horizontal, 6)
+
+            if shown.isEmpty {
+                HStack(spacing: 6) {
+                    Image(systemName: "sparkles")
+                        .font(.caption2)
+                        .foregroundColor(ExplorersChrome.outerBorder.opacity(0.75))
+                    Text("Waiting for live dungeon messages from 3DS…")
+                        .font(.system(size: 12, weight: .medium, design: .rounded))
+                        .foregroundColor(.white.opacity(0.7))
+                }
+                .frame(maxWidth: .infinity, minHeight: 84, alignment: .center)
+                .padding(.horizontal, 10)
+            } else {
+                ScrollViewReader { proxy in
+                    ScrollView(.vertical, showsIndicators: true) {
+                        LazyVStack(alignment: .leading, spacing: 4) {
+                            ForEach(shown) { item in
+                                if item.message.startsGroup && item.id != shown.first?.id {
+                                    Rectangle()
+                                        .fill(ExplorersChrome.outerBorder.opacity(0.28))
+                                        .frame(height: 1)
+                                        .padding(.vertical, 2)
+                                }
+                                ExplorersChrome.styledText(for: item.message)
+                                    .font(.system(size: 12.5, weight: .semibold, design: .rounded))
+                                    .shadow(color: .black.opacity(0.85), radius: 0.8, x: 0.8, y: 1)
+                                    .fixedSize(horizontal: false, vertical: true)
+                                    .id(item.id)
+                            }
+                        }
+                        .padding(.horizontal, 11)
+                        .padding(.vertical, 7)
+                    }
+                    .frame(height: 126)
+                    .onChange(of: shown.last?.id) { lastID in
+                        if let lastID {
+                            withAnimation(.easeOut(duration: 0.18)) {
+                                proxy.scrollTo(lastID, anchor: .bottom)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        .explorersWindow(cornerRadius: 10)
+    }
+}
+
 private struct DungeonMiniMapView: View {
     let context: SkyLiveContext
     let frameCount: UInt32?
     let badge: LiveSignalBadge
     let liveMap: SkyLiveMinimap?
+    let leader: SkyLivePartyMember?
+    let weather: SkyWeather
+    let windTurns: Int?
 
     var body: some View {
         let palette = DungeonBiomePalette.forDungeon(name: context.name, id: context.dungeonID)
-        ZStack {
-            RoundedRectangle(cornerRadius: 10)
-                .fill(palette.backdrop)
+        let enemyCount = liveMap?.blips.filter { $0.kind == .enemy }.count ?? 0
+        let itemCount = liveMap?.blips.filter { $0.kind == .item }.count ?? 0
 
-            Canvas { gc, size in
-                if let liveMap {
-                    drawLiveMinimap(gc: gc, size: size, palette: palette, map: liveMap)
-                } else {
-                    drawDungeonSchematic(gc: gc, size: size, palette: palette)
+        VStack(spacing: 0) {
+            // Authentic Explorers of Sky Top-Screen Status Bar
+            HStack(spacing: 8) {
+                HStack(spacing: 5) {
+                    Text(context.floorLabel)
+                        .font(.system(size: 13, weight: .black, design: .rounded).monospacedDigit())
+                        .foregroundColor(ExplorersChrome.goldAccent)
+                        .shadow(color: .black.opacity(0.9), radius: 0.5, x: 1, y: 1)
+                    Text(context.name)
+                        .font(.system(size: 12.5, weight: .bold, design: .rounded))
+                        .foregroundColor(.white)
+                        .lineLimit(1)
+                        .shadow(color: .black.opacity(0.9), radius: 0.5, x: 1, y: 1)
                 }
-            }
-            .clipShape(RoundedRectangle(cornerRadius: 10))
 
-            VStack {
-                HStack(alignment: .top) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(context.name)
-                            .font(.subheadline.bold())
-                            .foregroundColor(.white)
-                        Text("\(context.floorLabel)\(context.maxFloorLabel.map { " / \($0)" } ?? "") · D\(String(format: "%03d", context.dungeonID))")
-                            .font(.caption2.monospacedDigit().bold())
-                            .foregroundColor(palette.accent)
+                Spacer(minLength: 4)
+
+                if let leader {
+                    HStack(spacing: 6) {
+                        Text("Lv.\(leader.level)")
+                            .font(.system(size: 11, weight: .heavy, design: .rounded).monospacedDigit())
+                            .foregroundColor(ExplorersChrome.goldAccent)
+                        VStack(alignment: .trailing, spacing: 2) {
+                            Text("HP \(leader.hp)/\(leader.maxHP)")
+                                .font(.system(size: 10, weight: .heavy, design: .rounded).monospacedDigit())
+                                .foregroundColor(.white)
+                            ExplorersHPBar(hp: leader.hp, maxHP: leader.maxHP, height: 6)
+                                .frame(width: 70)
+                        }
                     }
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 5)
-                    .background(Color.black.opacity(0.62), in: RoundedRectangle(cornerRadius: 7))
-
-                    Spacer()
-
+                } else {
                     HStack(spacing: 4) {
                         Circle()
                             .fill(badge.color)
                             .frame(width: 6, height: 6)
                         Text(badge.label)
-                            .font(.caption2.bold())
+                            .font(.system(size: 10, weight: .heavy))
                             .foregroundColor(.white)
-                        if let frameCount {
-                            Text("V\(frameCount)")
-                                .font(.caption2.monospacedDigit())
-                                .foregroundColor(.white.opacity(0.8))
-                        }
                     }
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 5)
-                    .background(Color.black.opacity(0.62), in: RoundedRectangle(cornerRadius: 7))
+                }
+            }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 7)
+            .background(ExplorersChrome.windowFill)
+
+            Rectangle()
+                .fill(ExplorersChrome.outerBorder.opacity(0.5))
+                .frame(height: 1)
+
+            // Authentic DS Top-Screen Translucent Map Canvas
+            ZStack {
+                ExplorersChrome.mapBackdrop
+
+                Canvas { gc, size in
+                    if let liveMap {
+                        drawLiveMinimap(gc: gc, size: size, map: liveMap)
+                    } else {
+                        drawDungeonSchematic(gc: gc, size: size, palette: palette)
+                    }
                 }
 
-                Spacer()
-
-                HStack {
-                    HStack(spacing: 8) {
-                        Label("Team", systemImage: "triangle.fill")
-                            .foregroundColor(.yellow)
-                        Label("Stairs", systemImage: "square.fill")
-                            .foregroundColor(.cyan)
-                        Label("Wild", systemImage: "circle.fill")
-                            .foregroundColor(.red)
+                VStack {
+                    HStack(spacing: 6) {
+                        if weather != .clear {
+                            Label(weather.label, systemImage: weather.symbolName)
+                                .font(.system(size: 9.5, weight: .bold))
+                                .foregroundColor(ExplorersChrome.goldAccent)
+                                .padding(.horizontal, 6)
+                                .padding(.vertical, 3)
+                                .background(Color.black.opacity(0.65), in: Capsule())
+                        }
+                        if let wind = windTurns, wind > 0 && wind <= 250 {
+                            Label("Wind \(wind)", systemImage: "wind")
+                                .font(.system(size: 9.5, weight: .bold).monospacedDigit())
+                                .foregroundColor(ExplorersChrome.hpRed)
+                                .padding(.horizontal, 6)
+                                .padding(.vertical, 3)
+                                .background(Color.black.opacity(0.7), in: Capsule())
+                        }
+                        Spacer()
+                        HStack(spacing: 4) {
+                            Circle()
+                                .fill(badge.color)
+                                .frame(width: 6, height: 6)
+                            Text(badge.label)
+                                .font(.system(size: 9.5, weight: .heavy))
+                                .foregroundColor(.white)
+                            if let frameCount {
+                                Text("V\(frameCount)")
+                                    .font(.system(size: 9, weight: .medium).monospacedDigit())
+                                    .foregroundColor(.white.opacity(0.75))
+                            }
+                        }
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 3)
+                        .background(Color.black.opacity(0.65), in: Capsule())
                     }
-                    .font(.system(size: 10, weight: .semibold))
-                    .padding(.horizontal, 7)
-                    .padding(.vertical, 4)
-                    .background(Color.black.opacity(0.58), in: RoundedRectangle(cornerRadius: 6))
 
                     Spacer()
 
-                    Text(liveMap != nil ? "Live 56×32 RAM map" : "Schematic · live map in PMD2")
-                        .font(.system(size: 9, weight: .medium))
-                        .foregroundColor(.white.opacity(0.8))
-                        .padding(.horizontal, 6)
-                        .padding(.vertical, 4)
-                        .background(Color.black.opacity(0.58), in: RoundedRectangle(cornerRadius: 6))
+                    HStack(spacing: 6) {
+                        HStack(spacing: 7) {
+                            legendDot(color: .white, label: "You")
+                            legendDot(color: ExplorersChrome.hpYellow, label: "Ally")
+                            legendDot(color: ExplorersChrome.hpRed, label: enemyCount > 0 ? "Foe \(enemyCount)" : "Foe")
+                            legendDot(color: .cyan, label: itemCount > 0 ? "Item \(itemCount)" : "Item")
+                            legendSquare(color: ExplorersChrome.mapEdge, label: "Stairs")
+                        }
+                        .font(.system(size: 9.5, weight: .bold))
+                        .padding(.horizontal, 7)
+                        .padding(.vertical, 3.5)
+                        .background(Color.black.opacity(0.68), in: RoundedRectangle(cornerRadius: 6))
+
+                        Spacer()
+                    }
                 }
+                .padding(7)
             }
-            .padding(8)
+            .frame(height: 186)
         }
-        .frame(height: 152)
-        .overlay(
-            RoundedRectangle(cornerRadius: 10)
-                .stroke(palette.roomOutline.opacity(0.55), lineWidth: 1.2)
-        )
+        .clipShape(RoundedRectangle(cornerRadius: 10))
+        .explorersWindow(cornerRadius: 10)
         .accessibilityElement(children: .combine)
         .accessibilityLabel("\(context.name), \(context.floorLabel), \(badge.label)")
     }
 
-    private func drawLiveMinimap(gc: GraphicsContext, size: CGSize, palette: DungeonBiomePalette, map: SkyLiveMinimap) {
+    private func legendDot(color: Color, label: String) -> some View {
+        HStack(spacing: 3) {
+            Circle().fill(color).frame(width: 5.5, height: 5.5)
+            Text(label).foregroundColor(.white.opacity(0.9))
+        }
+    }
+
+    private func legendSquare(color: Color, label: String) -> some View {
+        HStack(spacing: 3) {
+            Rectangle().stroke(color, lineWidth: 1.3).frame(width: 6, height: 6)
+            Text(label).foregroundColor(.white.opacity(0.9))
+        }
+    }
+
+    private func drawLiveMinimap(gc: GraphicsContext, size: CGSize, map: SkyLiveMinimap) {
         let padX: CGFloat = 10
-        let padTop: CGFloat = 40
-        let padBottom: CGFloat = 28
+        let padTop: CGFloat = 24
+        let padBottom: CGFloat = 26
         let usableW = max(size.width - padX * 2, 56)
         let usableH = max(size.height - padTop - padBottom, 32)
         let cell = min(usableW / CGFloat(SkyLiveMinimap.width), usableH / CGFloat(SkyLiveMinimap.height))
@@ -679,43 +990,85 @@ private struct DungeonMiniMapView: View {
         let originX = (size.width - mapW) * 0.5
         let originY = padTop + (usableH - mapH) * 0.5
 
+        // Subtle pixel grid
         let frameRect = CGRect(x: originX - 2, y: originY - 2, width: mapW + 4, height: mapH + 4)
-        gc.stroke(Path(roundedRect: frameRect, cornerRadius: 3), with: .color(.white.opacity(0.08)), lineWidth: 0.7)
+        gc.stroke(Path(roundedRect: frameRect, cornerRadius: 3), with: .color(ExplorersChrome.outerBorder.opacity(0.18)), lineWidth: 0.8)
 
+        // Authentic Explorers of Sky explored cyan rooms & corridors with crisp outer room rim
         for y in 0..<SkyLiveMinimap.height {
             for x in 0..<SkyLiveMinimap.width {
                 if map.isExplored(x: x, y: y) {
-                    let rect = CGRect(
-                        x: originX + CGFloat(x) * cell,
-                        y: originY + CGFloat(y) * cell,
-                        width: max(cell - 0.3, 1.0),
-                        height: max(cell - 0.3, 1.0)
-                    )
-                    gc.fill(Path(rect), with: .color(palette.floorTile.opacity(0.92)))
+                    let rx = originX + CGFloat(x) * cell
+                    let ry = originY + CGFloat(y) * cell
+                    let rect = CGRect(x: rx, y: ry, width: cell + 0.25, height: cell + 0.25)
+                    gc.fill(Path(rect), with: .color(ExplorersChrome.mapFloor.opacity(0.72)))
+
+                    // Draw crisp Explorers-style bright cyan outline on edges bordering walls
+                    let edgeStroke = ExplorersChrome.mapEdge.opacity(0.95)
+                    if !map.isExplored(x: x, y: y - 1) {
+                        gc.fill(Path(CGRect(x: rx, y: ry, width: cell + 0.25, height: 1.0)), with: .color(edgeStroke))
+                    }
+                    if !map.isExplored(x: x, y: y + 1) {
+                        gc.fill(Path(CGRect(x: rx, y: ry + cell - 0.8, width: cell + 0.25, height: 1.0)), with: .color(edgeStroke))
+                    }
+                    if !map.isExplored(x: x - 1, y: y) {
+                        gc.fill(Path(CGRect(x: rx, y: ry, width: 1.0, height: cell + 0.25)), with: .color(edgeStroke))
+                    }
+                    if !map.isExplored(x: x + 1, y: y) {
+                        gc.fill(Path(CGRect(x: rx + cell - 0.8, y: ry, width: 1.0, height: cell + 0.25)), with: .color(edgeStroke))
+                    }
                 }
             }
         }
 
+        // Classic DS hollow cyan Stairs square
         if let sx = map.stairsX, let sy = map.stairsY {
-            let sSize = max(cell * 1.9, 6.0)
+            let sSize = max(cell * 1.45, 6.0)
             let cx = originX + (CGFloat(sx) + 0.5) * cell
             let cy = originY + (CGFloat(sy) + 0.5) * cell
             let sRect = CGRect(x: cx - sSize * 0.5, y: cy - sSize * 0.5, width: sSize, height: sSize)
-            gc.fill(Path(sRect), with: .color(.cyan))
-            gc.stroke(Path(sRect), with: .color(.white), lineWidth: 1.0)
+            gc.fill(Path(sRect), with: .color(Color(red: 0.05, green: 0.20, blue: 0.45)))
+            gc.stroke(Path(sRect), with: .color(Color.cyan), lineWidth: 1.8)
         }
 
+        // Live ground items (cyan dots), traps (magenta X), allies (yellow dots), enemies (red dots)
+        for blip in map.blips {
+            let cx = originX + (CGFloat(blip.x) + 0.5) * cell
+            let cy = originY + (CGFloat(blip.y) + 0.5) * cell
+            switch blip.kind {
+            case .item:
+                let r = max(cell * 0.52, 2.3)
+                let rect = CGRect(x: cx - r, y: cy - r, width: r * 2, height: r * 2)
+                gc.fill(Path(ellipseIn: rect), with: .color(.cyan))
+            case .trap:
+                let r = max(cell * 0.55, 2.5)
+                var xp = Path()
+                xp.move(to: CGPoint(x: cx - r, y: cy - r))
+                xp.addLine(to: CGPoint(x: cx + r, y: cy + r))
+                xp.move(to: CGPoint(x: cx + r, y: cy - r))
+                xp.addLine(to: CGPoint(x: cx - r, y: cy + r))
+                gc.stroke(xp, with: .color(Color(red: 1.0, green: 0.45, blue: 0.95)), lineWidth: 1.2)
+            case .ally:
+                let r = max(cell * 0.65, 2.8)
+                let rect = CGRect(x: cx - r, y: cy - r, width: r * 2, height: r * 2)
+                gc.fill(Path(ellipseIn: rect), with: .color(ExplorersChrome.hpYellow))
+                gc.stroke(Path(ellipseIn: rect), with: .color(.black.opacity(0.8)), lineWidth: 0.7)
+            case .enemy:
+                let r = max(cell * 0.68, 3.0)
+                let rect = CGRect(x: cx - r, y: cy - r, width: r * 2, height: r * 2)
+                gc.fill(Path(ellipseIn: rect), with: .color(ExplorersChrome.hpRed))
+                gc.stroke(Path(ellipseIn: rect), with: .color(.white.opacity(0.85)), lineWidth: 0.65)
+            }
+        }
+
+        // Classic DS Team Leader bright white/gold diamond square
         if let px = map.playerX, let py = map.playerY {
             let cx = originX + (CGFloat(px) + 0.5) * cell
             let cy = originY + (CGFloat(py) + 0.5) * cell
-            let r = max(cell * 1.2, 4.0)
-            var arrow = Path()
-            arrow.move(to: CGPoint(x: cx, y: cy - r))
-            arrow.addLine(to: CGPoint(x: cx + r * 0.9, y: cy + r * 0.85))
-            arrow.addLine(to: CGPoint(x: cx - r * 0.9, y: cy + r * 0.85))
-            arrow.closeSubpath()
-            gc.fill(arrow, with: .color(.yellow))
-            gc.stroke(arrow, with: .color(.black.opacity(0.85)), lineWidth: 0.8)
+            let r = max(cell * 0.9, 3.6)
+            let pRect = CGRect(x: cx - r, y: cy - r, width: r * 2, height: r * 2)
+            gc.fill(Path(pRect), with: .color(.white))
+            gc.stroke(Path(pRect), with: .color(ExplorersChrome.goldAccent), lineWidth: 1.3)
         }
     }
 
@@ -985,6 +1338,7 @@ struct LiveLinkView: View {
     @State private var previewEnabled = false
     @State private var previewDungeonID = 1
     @State private var previewFloor = 3
+    @State private var dsFocusOnly = false
 
     private static let previewPresets: [(label: String, id: Int, floor: Int)] = [
         ("Beach Cave", 1, 3),
@@ -1031,15 +1385,24 @@ struct LiveLinkView: View {
         }
     }
 
-    private var activeDisplayState: (dungeonID: Int, floor: Int, frame: UInt32?, badge: LiveSignalBadge, liveParty: [SkyLivePartyMember], liveMap: SkyLiveMinimap?)? {
+    private var activeDisplayState: (
+        dungeonID: Int,
+        floor: Int,
+        frame: UInt32?,
+        badge: LiveSignalBadge,
+        liveParty: [SkyLivePartyMember],
+        liveMap: SkyLiveMinimap?,
+        weather: SkyWeather,
+        windTurns: Int?
+    )? {
         if let live = receiver.packet {
-            return (live.dungeon, live.floor, live.frame, .live, live.party, live.minimap)
+            return (live.dungeon, live.floor, live.frame, .live, live.party, live.minimap, live.weather, live.windTurns)
         }
         if let last = receiver.lastSnapshot {
-            return (last.dungeon, last.floor, last.frame, .lastSeen, last.party, last.minimap)
+            return (last.dungeon, last.floor, last.frame, .lastSeen, last.party, last.minimap, last.weather, last.windTurns)
         }
         if previewEnabled {
-            return (previewDungeonID, previewFloor, nil, .preview, [], nil)
+            return (previewDungeonID, previewFloor, nil, .preview, [], nil, .clear, nil)
         }
         return nil
     }
@@ -1053,7 +1416,6 @@ struct LiveLinkView: View {
         VStack(alignment: .leading, spacing: 12) {
             headerSection(t: t)
             phoneAddressBar(t: t)
-            partySection(t: t, liveParty: activeDisplayState?.liveParty ?? [])
 
             if previewEnabled && receiver.displayPacket == nil {
                 previewControlsBar(t: t)
@@ -1061,6 +1423,7 @@ struct LiveLinkView: View {
 
             if let display = activeDisplayState {
                 let ctx = SkyLiveContext.resolve(dungeonID: display.dungeonID, floor: display.floor)
+                let leader = display.liveParty.first(where: { $0.isLeader }) ?? display.liveParty.first
                 let partyEntries: [BundledPokemonEntry] = {
                     if !display.liveParty.isEmpty {
                         return display.liveParty.compactMap { member in
@@ -1070,26 +1433,64 @@ struct LiveLinkView: View {
                     return partySlots.map(\.entry)
                 }()
 
-                DungeonMiniMapView(
-                    context: ctx,
-                    frameCount: display.frame,
-                    badge: display.badge,
-                    liveMap: display.liveMap
-                )
+                // Authentic Explorers of Sky Dual-Screen Companion Block
+                VStack(spacing: 8) {
+                    DungeonMiniMapView(
+                        context: ctx,
+                        frameCount: display.frame,
+                        badge: display.badge,
+                        liveMap: display.liveMap,
+                        leader: leader,
+                        weather: display.weather,
+                        windTurns: display.windTurns
+                    )
 
-                if let maxFloor = ctx.maxFloor, maxFloor > 0 {
-                    floorProgressBar(ctx: ctx, maxFloor: maxFloor, t: t)
+                    ExplorersMessageLogBox(
+                        entries: receiver.logHistory,
+                        isPreview: display.badge == .preview,
+                        onClear: { receiver.clearLog() }
+                    )
+
+                    partySection(t: t, liveParty: display.liveParty)
                 }
 
-                if let tactical = ctx.tacticalSummary(for: partyEntries) {
-                    tacticalRadarSection(tactical: tactical, t: t)
+                // Quick toggle between DS-only Game Focus and + Floor Wiki Intel
+                HStack(spacing: 8) {
+                    Button {
+                        withAnimation(.easeInOut(duration: 0.15)) { dsFocusOnly = false }
+                    } label: {
+                        Label("DS + Wiki", systemImage: "rectangle.split.1x2.fill")
+                            .font(.caption2.bold())
+                            .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(PMDActionButtonStyle(prominent: !dsFocusOnly, compact: true))
+
+                    Button {
+                        withAnimation(.easeInOut(duration: 0.15)) { dsFocusOnly = true }
+                    } label: {
+                        Label("DS Focus", systemImage: "gamecontroller.fill")
+                            .font(.caption2.bold())
+                            .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(PMDActionButtonStyle(prominent: dsFocusOnly, compact: true))
                 }
 
-                floorEncountersSection(ctx: ctx, t: t)
-                recommendedBagSection(ctx: ctx, t: t)
-                wikiIntelSection(ctx: ctx, t: t)
+                if !dsFocusOnly {
+                    if let maxFloor = ctx.maxFloor, maxFloor > 0 {
+                        floorProgressBar(ctx: ctx, maxFloor: maxFloor, t: t)
+                    }
+
+                    if let tactical = ctx.tacticalSummary(for: partyEntries) {
+                        tacticalRadarSection(tactical: tactical, t: t)
+                    }
+
+                    floorEncountersSection(ctx: ctx, t: t)
+                    recommendedBagSection(ctx: ctx, t: t)
+                    wikiIntelSection(ctx: ctx, t: t)
+                }
             } else {
-                Text("Tap Listen to receive PMD1 packets from PC or 3DS, or tap Preview to inspect any dungeon's map, matchups, encounters, and Wiki intel.")
+                partySection(t: t, liveParty: [])
+                Text("Tap Listen to stream live Explorers of Sky HUD, 56×32 dungeon map, and in-game combat log directly from your 3DS — or tap Preview to try the DS screen layout offline.")
                     .font(.caption)
                     .foregroundColor(t.secondaryText)
             }
@@ -1272,11 +1673,11 @@ struct LiveLinkView: View {
                     .lineLimit(1)
                 Spacer()
                 if !liveParty.isEmpty {
-                    Text("Live PMD2 RAM")
+                    Text("Live 3DS RAM")
                         .font(.system(size: 10, weight: .bold))
-                        .foregroundColor(.green)
+                        .foregroundColor(ExplorersChrome.hpGreen)
                 } else {
-                    Text("Synced · live HP in PMD2")
+                    Text("Synced · live HP on connect")
                         .font(.system(size: 10))
                         .foregroundColor(t.secondaryText)
                     Button("+ Recruits") {
@@ -1293,7 +1694,7 @@ struct LiveLinkView: View {
                     ForEach(liveParty) { member in
                         let dex = PMDWikiDatabase.pokedex.first { $0.id == member.dexID }
                         let hpRatio = member.maxHP > 0 ? min(max(Double(member.hp) / Double(member.maxHP), 0), 1) : 0
-                        let hpColor: Color = member.isFainted ? .red : (hpRatio > 0.5 ? .green : (hpRatio > 0.25 ? .yellow : .red))
+                        let hpColor: Color = member.isFainted ? ExplorersChrome.hpRed : (hpRatio > 0.5 ? ExplorersChrome.hpGreen : (hpRatio > 0.25 ? ExplorersChrome.hpYellow : ExplorersChrome.hpRed))
                         Button {
                             if let dex { activeWikiTarget = .pokemon(dex) }
                         } label: {
@@ -1306,38 +1707,33 @@ struct LiveLinkView: View {
                                             .foregroundColor(t.inkText)
                                             .padding(.horizontal, 4)
                                             .padding(.vertical, 1)
-                                            .background(t.gold, in: Capsule())
+                                            .background(ExplorersChrome.goldAccent, in: Capsule())
                                             .offset(x: -3, y: -3)
                                     }
                                 }
                                 Text(dex?.name ?? "#\(member.dexID)")
                                     .font(.caption2.bold())
-                                    .foregroundColor(t.primaryText)
+                                    .foregroundColor(.white)
                                     .lineLimit(1)
                                 Text("Lv.\(member.level)")
-                                    .font(.system(size: 9, weight: .semibold).monospacedDigit())
-                                    .foregroundColor(t.accent)
-                                ProgressView(value: hpRatio)
-                                    .tint(hpColor)
-                                Text("\(member.hp)/\(member.maxHP) HP")
-                                    .font(.system(size: 9, weight: .bold).monospacedDigit())
+                                    .font(.system(size: 9, weight: .heavy).monospacedDigit())
+                                    .foregroundColor(ExplorersChrome.goldAccent)
+                                ExplorersHPBar(hp: member.hp, maxHP: member.maxHP, height: 6)
+                                Text("\(member.hp)/\(member.maxHP)")
+                                    .font(.system(size: 9, weight: .heavy).monospacedDigit())
                                     .foregroundColor(hpColor)
                                     .lineLimit(1)
                                 if member.isLeader && member.maxBelly > 0 {
                                     Text("Belly \(member.belly)/\(member.maxBelly)")
-                                        .font(.system(size: 8, weight: .medium).monospacedDigit())
-                                        .foregroundColor(member.belly <= 15 ? .orange : t.secondaryText)
+                                        .font(.system(size: 8.5, weight: .bold).monospacedDigit())
+                                        .foregroundColor(member.belly <= 15 ? .orange : ExplorersChrome.outerBorder)
                                         .lineLimit(1)
                                 }
                             }
                             .frame(maxWidth: .infinity)
                             .padding(.vertical, 6)
-                            .padding(.horizontal, 4)
-                            .background(t.background.opacity(0.45), in: RoundedRectangle(cornerRadius: 8))
-                            .overlay(
-                                RoundedRectangle(cornerRadius: 8)
-                                    .stroke(member.isLeader ? t.gold.opacity(0.75) : t.cardBorder.opacity(0.35), lineWidth: 1)
-                            )
+                            .padding(.horizontal, 5)
+                            .explorersWindow(cornerRadius: 8)
                         }
                         .buttonStyle(.plain)
                     }

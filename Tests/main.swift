@@ -60,6 +60,33 @@ precondition(SkyPacket(pmd2.dropLast()) == nil)
 var badCount = pmd2; badCount[11] = 5; precondition(SkyPacket(badCount) == nil)
 var badCoord = pmd2; badCoord[12] = 56; precondition(SkyPacket(badCoord) == nil)
 
+// PMD3 extended telemetry fixture (752 bytes: PMD2 + weather + blips + 4 in-game log messages).
+var pmd3 = Data(repeating: 0, count: SkyPacket.pmd3Size)
+pmd3.replaceSubrange(0..<288, with: pmd2)
+pmd3[3] = 51 // "PMD3"
+pmd3[288] = 4 // Rain
+pmd3[289] = 3 // 3 blips
+pmd3[294] = 2 // 2 log messages
+pmd3[295] = 0x01 // message 0 starts group
+pmd3[296] = 5; pmd3[297] = 0 // ring idx 5
+pmd3[298] = 0x84; pmd3[299] = 0x03 // windTurns = 900
+pmd3[304] = (0 << 6) | 15; pmd3[305] = 10 // Ally at (15,10)
+pmd3[306] = (1 << 6) | 22; pmd3[307] = 11 // Enemy at (22,11)
+pmd3[308] = (2 << 6) | 18; pmd3[309] = 12 // Item at (18,12)
+let msg0 = Array("[CS:C]Shinx[CR] used [CS:M]Spark[CR]!".utf8)
+let msg1 = Array("[CS:N]Krabby[CR] took 42 damage!".utf8)
+pmd3.replaceSubrange(368..<(368 + msg0.count), with: msg0)
+pmd3.replaceSubrange((368 + 96)..<(368 + 96 + msg1.count), with: msg1)
+let parsed3 = SkyPacket(pmd3)!
+precondition(parsed3.version == 3 && parsed3.weather == .rain && parsed3.windTurns == 900)
+precondition(parsed3.minimap?.blips.count == 3)
+precondition(parsed3.minimap?.blips[1].kind == .enemy && parsed3.minimap?.blips[1].x == 22)
+precondition(parsed3.logRingIndex == 5 && parsed3.logMessages.count == 2)
+precondition(parsed3.logMessages[0].startsGroup && parsed3.logMessages[0].plainText == "Shinx used Spark!")
+precondition(parsed3.logMessages[0].segments.first?.color == .cyan)
+precondition(parsed3.logMessages[1].plainText == "Krabby took 42 damage!")
+precondition(SkyPacket(pmd3.dropLast()) == nil)
+
 // Independently generated with the public-domain wm.js implementation.
 for (region, seed, expected) in [
     (GameRegion.europe, 300000, "N@48&5QS&0TM&@7MR8H6#PWN3N81C4CKF1"),

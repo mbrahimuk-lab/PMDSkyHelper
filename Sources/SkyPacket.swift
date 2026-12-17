@@ -49,6 +49,140 @@ struct SkyLivePartyMember: Hashable, Identifiable {
     }
 }
 
+enum SkyMapBlipKind: Int, Hashable {
+    case ally = 0
+    case enemy = 1
+    case item = 2
+    case trap = 3
+}
+
+struct SkyMapBlip: Hashable {
+    let kind: SkyMapBlipKind
+    let x: Int
+    let y: Int
+}
+
+enum SkyWeather: Int, Hashable {
+    case clear = 0
+    case sunny = 1
+    case sandstorm = 2
+    case cloudy = 3
+    case rain = 4
+    case hail = 5
+    case fog = 6
+    case snow = 7
+
+    var label: String {
+        switch self {
+        case .clear: return "Clear"
+        case .sunny: return "Sunny"
+        case .sandstorm: return "Sandstorm"
+        case .cloudy: return "Cloudy"
+        case .rain: return "Rain"
+        case .hail: return "Hail"
+        case .fog: return "Fog"
+        case .snow: return "Snow"
+        }
+    }
+
+    var symbolName: String {
+        switch self {
+        case .clear: return "sparkles"
+        case .sunny: return "sun.max.fill"
+        case .sandstorm: return "wind"
+        case .cloudy: return "cloud.fill"
+        case .rain: return "cloud.rain.fill"
+        case .hail: return "cloud.hail.fill"
+        case .fog: return "cloud.fog.fill"
+        case .snow: return "snowflake"
+        }
+    }
+}
+
+enum SkyLogColor: Hashable {
+    case white
+    case cyan       // Ally / team name / move ([CS:C], [CS:K], [CS:Y], [CS:M])
+    case yellow     // Wild enemy / highlight ([CS:N], [CS:P], [CS:E], [CS:H])
+    case green      // Item / heal ([CS:I], [CS:G])
+    case red        // Alert / danger / damage ([CS:R], [CS:A])
+    case gold       // Special / dungeon / stairs ([CS:Q], [CS:S], [CS:W])
+}
+
+struct SkyLogSegment: Hashable {
+    let text: String
+    let color: SkyLogColor
+}
+
+struct SkyLogMessage: Hashable {
+    let rawText: String
+    let startsGroup: Bool
+
+    var segments: [SkyLogSegment] {
+        Self.parseRichText(rawText)
+    }
+
+    var plainText: String {
+        segments.map(\.text).joined()
+    }
+
+    /// Parses Explorers of Sky inline tags ([CS:X], [CR], [R], [W:..], [M:..], etc.)
+    /// into clean colored text runs matching the authentic DS message log box.
+    static func parseRichText(_ raw: String) -> [SkyLogSegment] {
+        var result: [SkyLogSegment] = []
+        var currentColor: SkyLogColor = .white
+        var buffer = ""
+
+        func flush() {
+            if !buffer.isEmpty {
+                result.append(SkyLogSegment(text: buffer, color: currentColor))
+                buffer = ""
+            }
+        }
+
+        let chars = Array(raw)
+        var i = 0
+        while i < chars.count {
+            let ch = chars[i]
+            if ch == "[" {
+                if let close = chars[(i + 1)...].firstIndex(of: "]") {
+                    let tag = String(chars[(i + 1)..<close])
+                    if tag == "CR" {
+                        flush()
+                        currentColor = .white
+                    } else if tag.hasPrefix("CS:"), let code = tag.dropFirst(3).first {
+                        flush()
+                        switch code {
+                        case "C", "K", "Y", "B", "F": currentColor = .cyan
+                        case "M", "Q", "S", "W":      currentColor = .gold
+                        case "G", "I", "V":           currentColor = .green
+                        case "N", "P", "E", "H", "X": currentColor = .yellow
+                        case "R", "A", "J", "L":      currentColor = .red
+                        default:                      currentColor = .cyan
+                        }
+                    } else if tag == "R" {
+                        buffer.append(" ")
+                    } else if tag == "M:S0" || tag == "M:S1" {
+                        buffer.append("•")
+                    }
+                    // Other control tags ([W:n], [CLUM_SET:...], [K], [VS:...], etc.) are stripped cleanly
+                    i = close + 1
+                    continue
+                }
+            }
+            if ch == "\n" || ch == "\r" {
+                if !buffer.hasSuffix(" ") && !buffer.isEmpty {
+                    buffer.append(" ")
+                }
+            } else {
+                buffer.append(ch)
+            }
+            i += 1
+        }
+        flush()
+        return result
+    }
+}
+
 struct SkyLiveMinimap: Hashable {
     static let width = 56
     static let height = 32
@@ -59,6 +193,23 @@ struct SkyLiveMinimap: Hashable {
     let playerY: Int?
     let stairsX: Int?
     let stairsY: Int?
+    let blips: [SkyMapBlip]
+
+    init(
+        exploredBits: Data,
+        playerX: Int?,
+        playerY: Int?,
+        stairsX: Int?,
+        stairsY: Int?,
+        blips: [SkyMapBlip] = []
+    ) {
+        self.exploredBits = exploredBits
+        self.playerX = playerX
+        self.playerY = playerY
+        self.stairsX = stairsX
+        self.stairsY = stairsY
+        self.blips = blips
+    }
 
     func isExplored(x: Int, y: Int) -> Bool {
         guard (0..<Self.width).contains(x), (0..<Self.height).contains(y) else { return false }
@@ -72,6 +223,7 @@ struct SkyLiveMinimap: Hashable {
 struct SkyPacket {
     static let pmd1Size = 10
     static let pmd2Size = 288
+    static let pmd3Size = 752
 
     let version: Int
     let frame: UInt32
@@ -79,6 +231,10 @@ struct SkyPacket {
     let floor: Int
     let party: [SkyLivePartyMember]
     let minimap: SkyLiveMinimap?
+    let weather: SkyWeather
+    let windTurns: Int?
+    let logRingIndex: Int?
+    let logMessages: [SkyLogMessage]
 
     init?(_ data: Data) {
         let bytes = Array(data)
@@ -93,10 +249,16 @@ struct SkyPacket {
             floor = parsedFloor
             party = []
             minimap = nil
+            weather = .clear
+            windTurns = nil
+            logRingIndex = nil
+            logMessages = []
             return
         }
 
-        if bytes.count == Self.pmd2Size && bytes.prefix(4).elementsEqual("PMD2".utf8) {
+        let isV2 = bytes.count == Self.pmd2Size && bytes.prefix(4).elementsEqual("PMD2".utf8)
+        let isV3 = bytes.count == Self.pmd3Size && bytes.prefix(4).elementsEqual("PMD3".utf8)
+        if isV2 || isV3 {
             let parsedFrame = Self.readU32LE(bytes, offset: 4)
             let parsedDungeon = Int(bytes[8])
             let parsedFloor = Int(bytes[9])
@@ -144,6 +306,51 @@ struct SkyPacket {
                 }
             }
 
+            var parsedBlips: [SkyMapBlip] = []
+            var parsedWeather: SkyWeather = .clear
+            var parsedWind: Int? = nil
+            var parsedLogIdx: Int? = nil
+            var parsedLogs: [SkyLogMessage] = []
+
+            if isV3 {
+                parsedWeather = SkyWeather(rawValue: Int(bytes[288])) ?? .clear
+                let blipCount = min(Int(bytes[289]), 32)
+                for b in 0..<blipCount {
+                    let b0 = bytes[304 + b * 2]
+                    let b1 = bytes[304 + b * 2 + 1]
+                    let kindRaw = Int((b0 >> 6) & 0x03)
+                    let bx = Int(b0 & 0x3F)
+                    let by = Int(b1)
+                    if let kind = SkyMapBlipKind(rawValue: kindRaw),
+                       bx < SkyLiveMinimap.width, by < SkyLiveMinimap.height {
+                        parsedBlips.append(SkyMapBlip(kind: kind, x: bx, y: by))
+                    }
+                }
+
+                let logCount = min(Int(bytes[294]), 4)
+                let groupMask = bytes[295]
+                let rawLogIdx = Int(Self.readU16LE(bytes, offset: 296))
+                parsedLogIdx = (rawLogIdx < 10) ? rawLogIdx : nil
+                let rawWind = Int(Self.readU16LE(bytes, offset: 298))
+                parsedWind = rawWind > 0 ? rawWind : nil
+
+                for slot in 0..<logCount {
+                    let start = 368 + slot * 96
+                    let slice = bytes[start..<(start + 96)]
+                    let nulPos = slice.firstIndex(of: 0) ?? slice.endIndex
+                    let strBytes = Data(slice[start..<nulPos])
+                    if !strBytes.isEmpty {
+                        let decoded = String(data: strBytes, encoding: .windowsCP1252)
+                            ?? String(decoding: strBytes, as: UTF8.self)
+                        let trimmed = decoded.trimmingCharacters(in: .whitespacesAndNewlines)
+                        if !trimmed.isEmpty {
+                            let startsGroup = (groupMask & (UInt8(1) << slot)) != 0
+                            parsedLogs.append(SkyLogMessage(rawText: trimmed, startsGroup: startsGroup))
+                        }
+                    }
+                }
+            }
+
             let parsedMap: SkyLiveMinimap?
             if (flags & 0x02) != 0 {
                 let bits = Data(bytes[64..<(64 + SkyLiveMinimap.byteCount)])
@@ -154,18 +361,23 @@ struct SkyPacket {
                     playerX: hasPlayer ? Int(rawPX) : nil,
                     playerY: hasPlayer ? Int(rawPY) : nil,
                     stairsX: stairsVisible ? Int(rawSX) : nil,
-                    stairsY: stairsVisible ? Int(rawSY) : nil
+                    stairsY: stairsVisible ? Int(rawSY) : nil,
+                    blips: parsedBlips
                 )
             } else {
                 parsedMap = nil
             }
 
-            version = 2
+            version = isV3 ? 3 : 2
             frame = parsedFrame
             dungeon = parsedDungeon
             floor = parsedFloor
             party = members
             minimap = parsedMap
+            weather = parsedWeather
+            windTurns = parsedWind
+            logRingIndex = parsedLogIdx
+            logMessages = parsedLogs
             return
         }
 
