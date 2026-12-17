@@ -1,54 +1,189 @@
 import SwiftUI
 
-enum CompanionToolMode: String, CaseIterable, Identifiable {
-    case recruitCalc = "Recruit"
-    case gummiCalc = "Gummi IQ"
-    case mailDecoder = "Decoder"
-    case floorTracker = "Checklist"
-    case wirelessSync = "3DS Sync"
+enum CompanionToolMode: String, CaseIterable, Identifiable, Hashable {
+    case recruitCalc  = "Recruit Rate"
+    case gummiCalc    = "Gummi & IQ"
+    case mailDecoder  = "Mail Decoder"
+    case floorTracker = "Prep & Floor"
+    case quiz         = "Starter Quiz"
+    case ranks        = "Explorer Ranks"
 
     var id: String { rawValue }
+
+    var subtitle: String {
+        switch self {
+        case .recruitCalc:  return "Exact Lv, Mask & Fast Friend odds"
+        case .gummiCalc:    return "Type IQ & Spinda’s Café boosts"
+        case .mailDecoder:  return "Decrypt & scan 34-char codes"
+        case .floorTracker: return "Manual counter & bag checklist"
+        case .quiz:         return "Explorers of Sky starter test"
+        case .ranks:        return "Bag slots & rank milestones"
+        }
+    }
+
+    var icon: String {
+        switch self {
+        case .recruitCalc:  return "person.badge.plus"
+        case .gummiCalc:    return "cup.and.saucer.fill"
+        case .mailDecoder:  return "lock.open.fill"
+        case .floorTracker: return "checklist"
+        case .quiz:         return "sparkles.rectangle.stack.fill"
+        case .ranks:        return "rosette"
+        }
+    }
+
+    var tint: Color {
+        switch self {
+        case .recruitCalc:  return .green
+        case .gummiCalc:    return .orange
+        case .mailDecoder:  return .cyan
+        case .floorTracker: return Color(red: 1.0, green: 0.84, blue: 0.35)
+        case .quiz:         return .purple
+        case .ranks:        return .yellow
+        }
+    }
 }
 
 struct PMDToolsView: View {
     @ObservedObject private var themeMgr = PMDThemeManager.shared
     let onSaveCode: (String, String) -> Void
 
-    @State private var mode: CompanionToolMode = .recruitCalc
+    @State private var navPath: [CompanionToolMode] = []
 
     var body: some View {
         let t = themeMgr.current
-        VStack(spacing: 10) {
-            Picker("Tool", selection: $mode) {
-                ForEach(CompanionToolMode.allCases) { m in
-                    Text(m.rawValue).tag(m)
-                }
-            }
-            .pickerStyle(.segmented)
-            .padding(.horizontal)
-            .padding(.top, 8)
-
+        NavigationStack(path: $navPath) {
             ScrollView {
-                VStack(spacing: 14) {
-                    LiveLinkView()
-                    switch mode {
-                    case .recruitCalc:
-                        RecruitRateCalculatorCard()
-                    case .gummiCalc:
-                        GummiIQCalculatorCard()
-                    case .mailDecoder:
-                        WonderMailDecoderCard(onSaveCode: onSaveCode)
-                    case .floorTracker:
-                        DungeonChecklistTrackerCard()
-                    case .wirelessSync:
-                        WirelessSyncView()
+                VStack(alignment: .leading, spacing: 14) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        HStack(spacing: 10) {
+                            Image(systemName: "wrench.and.screwdriver.fill")
+                                .font(.title2)
+                                .foregroundColor(t.gold)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("Explorer’s Toolkit")
+                                    .font(.title3.bold())
+                                    .foregroundColor(t.gold)
+                                Text("Calculators, code decoder, quiz & expedition helpers")
+                                    .font(.caption)
+                                    .foregroundColor(t.secondaryText)
+                            }
+                        }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .pmdCard()
+
+                    LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
+                        ForEach(CompanionToolMode.allCases) { tool in
+                            Button {
+                                navPath.append(tool)
+                            } label: {
+                                VStack(alignment: .leading, spacing: 10) {
+                                    HStack {
+                                        ZStack {
+                                            RoundedRectangle(cornerRadius: 10)
+                                                .fill(tool.tint.opacity(0.2))
+                                                .frame(width: 40, height: 40)
+                                            Image(systemName: tool.icon)
+                                                .font(.system(size: 18, weight: .bold))
+                                                .foregroundColor(tool.tint)
+                                        }
+                                        Spacer()
+                                        Image(systemName: "chevron.right")
+                                            .font(.caption.bold())
+                                            .foregroundColor(t.secondaryText)
+                                    }
+                                    Text(tool.rawValue)
+                                        .font(.subheadline.bold())
+                                        .foregroundColor(t.primaryText)
+                                        .lineLimit(1)
+                                    Text(tool.subtitle)
+                                        .font(.caption2)
+                                        .foregroundColor(t.secondaryText)
+                                        .lineLimit(2)
+                                        .multilineTextAlignment(.leading)
+                                }
+                                .frame(maxWidth: .infinity, minHeight: 118, alignment: .topLeading)
+                                .pmdCard()
+                            }
+                            .buttonStyle(.plain)
+                        }
                     }
                 }
                 .padding(.horizontal)
+                .padding(.top, 10)
                 .padding(.bottom, 24)
             }
+            .background(PMDAtmosphericBackground())
+            .navigationBarHidden(true)
+            .navigationDestination(for: CompanionToolMode.self) { tool in
+                toolDetailScreen(tool)
+            }
         }
-        .background(t.background.ignoresSafeArea())
+    }
+
+    @ViewBuilder
+    private func toolDetailScreen(_ tool: CompanionToolMode) -> some View {
+        ScrollView {
+            VStack(spacing: 14) {
+                switch tool {
+                case .recruitCalc:
+                    RecruitRateCalculatorCard()
+                case .gummiCalc:
+                    GummiIQCalculatorCard()
+                case .mailDecoder:
+                    WonderMailDecoderCard(onSaveCode: onSaveCode)
+                case .floorTracker:
+                    DungeonChecklistTrackerCard()
+                case .quiz:
+                    FullPersonalityQuizView()
+                case .ranks:
+                    ExplorerRanksStandaloneCard()
+                }
+            }
+            .padding()
+            .padding(.bottom, 20)
+        }
+        .background(PMDAtmosphericBackground())
+        .navigationTitle(tool.rawValue)
+        .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+private struct ExplorerRanksStandaloneCard: View {
+    @ObservedObject private var themeMgr = PMDThemeManager.shared
+
+    var body: some View {
+        let t = themeMgr.current
+        VStack(alignment: .leading, spacing: 10) {
+            Label("Explorer Ranks & Bag Progression", systemImage: "rosette")
+                .font(.headline)
+                .foregroundColor(t.gold)
+            ForEach(PMDWikiEncyclopedia.explorerRanks) { rank in
+                HStack(spacing: 12) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(rank.name)
+                            .font(.subheadline.bold())
+                            .foregroundColor(t.primaryText)
+                        Text(rank.bonus)
+                            .font(.caption)
+                            .foregroundColor(t.secondaryText)
+                    }
+                    Spacer()
+                    VStack(alignment: .trailing, spacing: 2) {
+                        Text("\(rank.points) pts")
+                            .font(.caption.bold().monospacedDigit())
+                            .foregroundColor(t.gold)
+                        Text("Bag: \(rank.bagSize)")
+                            .font(.caption2.bold())
+                            .foregroundColor(t.accent)
+                    }
+                }
+                .padding(10)
+                .background(t.panelSurface.opacity(0.6), in: RoundedRectangle(cornerRadius: 10))
+            }
+        }
+        .pmdCard()
     }
 }
 

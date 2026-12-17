@@ -1,23 +1,61 @@
 ﻿import SwiftUI
 
 enum WikiCategory: String, CaseIterable, Identifiable {
-    case story = "Walkthrough (Ch. 1–28)"
-    case pokedex = "Pokédex (493)"
-    case items = "Items & PMD Sprites"
-    case dungeons = "Dungeons & Bosses"
-    case episodes = "Special Episodes (5)"
-    case mechanics = "IQ, Quiz & Mechanics"
+    case pokedex     = "Pokédex"
+    case dungeons    = "Dungeons"
+    case bosses      = "Boss Guides"
+    case items       = "Items & Sprites"
+    case story       = "Walkthrough"
+    case episodes    = "Special Episodes"
+    case iq          = "IQ & Skills"
+    case hazards     = "Traps & Hazards"
+    case legendaries = "Legendaries & Ranks"
+    case mechanics   = "Mechanics & Quiz"
 
     var id: String { rawValue }
 
     var icon: String {
         switch self {
-        case .story:     return "book.pages.fill"
-        case .pokedex:   return "square.grid.2x2.fill"
-        case .items:     return "bag.fill"
-        case .dungeons:  return "map.fill"
-        case .episodes:  return "film.stack.fill"
-        case .mechanics: return "brain.head.profile"
+        case .pokedex:     return "square.grid.2x2.fill"
+        case .dungeons:    return "map.fill"
+        case .bosses:      return "flame.fill"
+        case .items:       return "bag.fill"
+        case .story:       return "book.pages.fill"
+        case .episodes:    return "film.stack.fill"
+        case .iq:          return "brain.head.profile"
+        case .hazards:     return "exclamationmark.triangle.fill"
+        case .legendaries: return "crown.fill"
+        case .mechanics:   return "sparkles"
+        }
+    }
+
+    var subtitle: String {
+        switch self {
+        case .pokedex:     return "493 Pokémon, portraits & floors"
+        case .dungeons:    return "80+ dungeons & wild encounters"
+        case .bosses:      return "26 story & legendary bosses"
+        case .items:       return "Core items & imported sprites"
+        case .story:       return "Chapters 1–28 checklist & tips"
+        case .episodes:    return "All 5 Sky side stories"
+        case .iq:          return "Groups A–J & 32 IQ skills"
+        case .hazards:     return "Traps, weather & status cures"
+        case .legendaries: return "7 Treasures, Slab & Ranks"
+        case .mechanics:   return "Spinda, Swaps, Evo & Quiz"
+        }
+    }
+
+    var tint: Color {
+        switch self {
+        case .pokedex:     return .cyan
+        case .dungeons:    return .teal
+        case .bosses:      return .orange
+        case .items:       return Color(red: 1.0, green: 0.84, blue: 0.35)
+        case .story:       return .blue
+        case .episodes:    return .purple
+        case .iq:          return .pink
+        case .hazards:     return .red
+        case .legendaries: return .yellow
+        case .mechanics:   return .green
         }
     }
 }
@@ -339,14 +377,20 @@ struct PMDWikiDatabase {
         WikiDungeonEntry(id: "d15", name: "Destiny Tower", arc: "Sky Exclusive Challenge", floors: "1F–99F", rules: "Lv. 1, Solo, No Items, No IQ", boss: "None (Arceus Statue at 99F)", keyLoot: "Space Globe (99F)", tips: "The ultimate solo roguelike test in Explorers of Sky. Drifblim, Smoochum, Rotom, and Alakazam are top clears; grab Pass Scarf or Warp Scarf early.", overview: "A 99-floor Explorers of Sky exclusive tower where you enter solo at Level 1 with an empty bag to earn the Space Globe.", relatedLinks: ["Pass Scarf", "Warp Seed", "Reviver Seed"])
     ]
 
-    static let dungeons: [WikiDungeonEntry] = guides + encounters.keys.sorted().compactMap { name -> WikiDungeonEntry? in
-        guard !guides.contains(where: { $0.name == name }), let list = encounters[name] else { return nil }
-        let info = PMDGameData.dungeons.first { $0.name == name }
-        return WikiDungeonEntry(id: "atlas-" + list.file, name: name, arc: "Field guide",
-            floors: info.map { "\($0.maxFloor) mission floors" } ?? "By section",
-            rules: "\(list.rows.count) entries", boss: "", keyLoot: "", tips: "",
-            overview: list.rows.map { $0[0] }.joined(separator: ", "), relatedLinks: [])
-    }
+    static let dungeons: [WikiDungeonEntry] = {
+        let curated = guides + PMDWikiEncyclopedia.extraDungeons
+        var seen = Set(curated.map { $0.name.lowercased() })
+        let atlas = encounters.keys.sorted().compactMap { name -> WikiDungeonEntry? in
+            guard !seen.contains(name.lowercased()), let list = encounters[name] else { return nil }
+            seen.insert(name.lowercased())
+            let info = PMDGameData.dungeons.first { $0.name == name }
+            return WikiDungeonEntry(id: "atlas-" + list.file, name: name, arc: "Dungeon Atlas",
+                floors: info.map { "\($0.maxFloor) mission floors" } ?? "By section",
+                rules: "\(list.rows.count) wild species", boss: "None", keyLoot: "Standard dungeon loot", tips: "Check floor encounters below for recruitment targets.",
+                overview: list.rows.map { $0[0] }.joined(separator: ", "), relatedLinks: [])
+        }
+        return curated + atlas
+    }()
 
     static let bosses: [WikiBossEntry] = [
         WikiBossEntry(id: 96, name: "Drowzee", location: "Mt. Bristle Peak (Ch. 3)", hp: "~150 HP", types: "Psychic", strategy: "Your first solo boss check. Throw a Sleep Seed or Stun Seed on Turn 1, then hit with linked moves or Gravelerocks. Keep an Oran Berry ready in case Confusion lands.", moveset: "Pound, Hypnosis, Disable, Confusion", relatedLinks: ["Mt. Bristle", "Sleep Seed & X-Eye Seed", "Oran Berry"]),
@@ -360,7 +404,7 @@ struct PMDWikiDatabase {
         WikiBossEntry(id: 486, name: "Regigigas & Guardians", location: "Aegis Cave Pit (Ch. 24)", hp: "~600 HP", types: "Normal", strategy: "Use a Foe-Hold Orb or Blizzard/Discharge to neutralize the 4 Hitmonlee and 4 Bronzong before focusing down Regigigas with Fighting moves.", moveset: "Crush Grip, Confuse Ray, Revenge, Zen Headbutt", relatedLinks: ["Regigigas", "Aegis Cave"]),
         WikiBossEntry(id: 484, name: "Palkia", location: "Spacial Rift Bottom (Ch. 26)", hp: "~750 HP", types: "Water / Dragon", strategy: "Palkia starts in a narrow corridor and uses Spacial Rend. Throw a Sleep Seed or use Smokescreen immediately, then boost with a Violent Seed.", moveset: "Spacial Rend, Dragon Claw, Water Pulse, AncientPower", relatedLinks: ["Palkia", "Spacial Rift", "Violent Seed", "Sleep Seed & X-Eye Seed"]),
         WikiBossEntry(id: 491, name: "Darkrai & Minions", location: "Dark Crater Pit (Ch. 27)", hp: "~700 HP (Darkrai)", types: "Dark", strategy: "Protect Cresselia! Rhyperior's LightningRod blocks all Electric moves, so use Blizzard, Heat Wave, or Focus Blast. Throw a Sleep/X-Eye Seed at Darkrai on Turn 1.", moveset: "Dark Void (room sleep!), Dark Pulse, Ominous Wind, Double Team", relatedLinks: ["Darkrai", "Cresselia", "Rhyperior", "Reviver Seed"])
-    ]
+    ] + PMDWikiEncyclopedia.extraBosses
 
     static let iqGroups: [WikiIQGroupEntry] = [
         WikiIQGroupEntry(id: "A", group: "IQ Group A (All-Rounders)", notableMembers: "Dialga, Palkia, Giratina, Mewtwo, Rayquaza, Arceus", standoutSkills: "All-Terrain Hiker, Map Surveyor, Stair Sensor, Bodyguard"),
@@ -419,15 +463,329 @@ struct WikiCrossLinksSection: View {
     }
 }
 
+enum WikiRoute: Hashable {
+    case category(WikiCategory)
+    case article(WikiArticleTarget)
+}
+
 struct PMDWikiView: View {
     @ObservedObject private var gameItems = SkyItemLibrary.shared
     @ObservedObject private var themeMgr = PMDThemeManager.shared
-    @State private var selectedCategory: WikiCategory = .story
+    @State private var globalQuery: String = ""
+    @State private var navPath: [WikiRoute] = []
+
+    private var trimmedQuery: String {
+        globalQuery.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    var body: some View {
+        let t = themeMgr.current
+        NavigationStack(path: $navPath) {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 14) {
+                    // Encyclopedia Header & Global Search
+                    VStack(alignment: .leading, spacing: 10) {
+                        HStack(spacing: 10) {
+                            Image(systemName: "book.closed.fill")
+                                .font(.title2)
+                                .foregroundColor(t.gold)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("Sky Encyclopedia")
+                                    .font(.title3.bold())
+                                    .foregroundColor(t.gold)
+                                Text("100% offline Explorers of Sky reference")
+                                    .font(.caption)
+                                    .foregroundColor(t.secondaryText)
+                            }
+                            Spacer()
+                        }
+
+                        HStack(spacing: 8) {
+                            Image(systemName: "magnifyingglass")
+                                .foregroundColor(t.gold)
+                            TextField("Search Pokémon, items, dungeons, bosses, traps, IQ...", text: $globalQuery)
+                                .foregroundColor(t.primaryText)
+                            if !globalQuery.isEmpty {
+                                Button { globalQuery = "" } label: {
+                                    Image(systemName: "xmark.circle.fill")
+                                        .foregroundColor(t.secondaryText)
+                                }
+                                .buttonStyle(.plain)
+                            }
+                        }
+                        .padding(11)
+                        .background(t.panelSurface.opacity(0.75), in: RoundedRectangle(cornerRadius: 12))
+                        .overlay(RoundedRectangle(cornerRadius: 12).stroke(t.cardBorder.opacity(0.5), lineWidth: 1))
+                    }
+                    .pmdCard()
+
+                    if !trimmedQuery.isEmpty {
+                        globalSearchResults(t: t, query: trimmedQuery)
+                    } else {
+                        // Spacious 2-Column Category Hub (Zero horizontal scrolling pills!)
+                        LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
+                            ForEach(WikiCategory.allCases) { cat in
+                                Button {
+                                    navPath.append(.category(cat))
+                                } label: {
+                                    VStack(alignment: .leading, spacing: 8) {
+                                        HStack {
+                                            ZStack {
+                                                RoundedRectangle(cornerRadius: 10)
+                                                    .fill(cat.tint.opacity(0.2))
+                                                    .frame(width: 36, height: 36)
+                                                Image(systemName: cat.icon)
+                                                    .font(.system(size: 16, weight: .bold))
+                                                    .foregroundColor(cat.tint)
+                                            }
+                                            Spacer()
+                                            Text(categoryCountBadge(cat))
+                                                .font(.system(size: 10, weight: .heavy).monospacedDigit())
+                                                .foregroundColor(t.gold)
+                                                .padding(.horizontal, 7)
+                                                .padding(.vertical, 3)
+                                                .background(t.innerBezel.opacity(0.75), in: Capsule())
+                                        }
+                                        Text(cat.rawValue)
+                                            .font(.subheadline.bold())
+                                            .foregroundColor(t.primaryText)
+                                            .lineLimit(1)
+                                        Text(cat.subtitle)
+                                            .font(.caption2)
+                                            .foregroundColor(t.secondaryText)
+                                            .lineLimit(2)
+                                            .multilineTextAlignment(.leading)
+                                    }
+                                    .frame(maxWidth: .infinity, minHeight: 112, alignment: .topLeading)
+                                    .pmdCard()
+                                }
+                                .buttonStyle(.plain)
+                            }
+                        }
+                    }
+                }
+                .padding(.horizontal)
+                .padding(.top, 10)
+                .padding(.bottom, 24)
+            }
+            .background(PMDAtmosphericBackground())
+            .navigationBarHidden(true)
+            .navigationDestination(for: WikiRoute.self) { route in
+                switch route {
+                case .category(let cat):
+                    WikiCategoryDetailScreen(category: cat) { target in
+                        navPath.append(.article(target))
+                    }
+                case .article(let target):
+                    WikiArticleDetailView(target: target) { nextTarget in
+                        navPath.append(.article(nextTarget))
+                    }
+                }
+            }
+        }
+    }
+
+    private func categoryCountBadge(_ cat: WikiCategory) -> String {
+        switch cat {
+        case .pokedex:     return "\(PMDWikiDatabase.pokedex.count)"
+        case .dungeons:    return "\(PMDWikiDatabase.dungeons.count)"
+        case .bosses:      return "\(PMDWikiDatabase.bosses.count)"
+        case .items:       return "\(gameItems.entries.count + PMDWikiDatabase.items.count)"
+        case .story:       return "\(PMDExtraData.fullWalkthrough.count) Ch"
+        case .episodes:    return "\(PMDWikiDatabase.specialEpisodes.count)"
+        case .iq:          return "A–J"
+        case .hazards:     return "\(PMDWikiEncyclopedia.traps.count + PMDWikiEncyclopedia.conditions.count)"
+        case .legendaries: return "\(PMDWikiEncyclopedia.legendaries.count)"
+        case .mechanics:   return "\(PMDExtraData.mechanicGuides.count + PMDWikiEncyclopedia.extraMechanics.count)"
+        }
+    }
+
+    @ViewBuilder
+    private func globalSearchResults(t: PMDAppTheme, query: String) -> some View {
+        let pokes = PMDWikiDatabase.pokedex.filter {
+            $0.name.localizedCaseInsensitiveContains(query) || String($0.id) == query || $0.types.joined(separator: " ").localizedCaseInsensitiveContains(query)
+        }.prefix(6)
+        let items = (gameItems.entries + PMDWikiDatabase.items).filter {
+            $0.name.localizedCaseInsensitiveContains(query) || $0.effect.localizedCaseInsensitiveContains(query)
+        }.prefix(6)
+        let dungeons = PMDWikiDatabase.dungeons.filter {
+            $0.name.localizedCaseInsensitiveContains(query) || $0.boss.localizedCaseInsensitiveContains(query) || $0.overview.localizedCaseInsensitiveContains(query)
+        }.prefix(6)
+        let bosses = PMDWikiDatabase.bosses.filter {
+            $0.name.localizedCaseInsensitiveContains(query) || $0.location.localizedCaseInsensitiveContains(query)
+        }.prefix(5)
+        let skills = PMDWikiEncyclopedia.iqSkills.filter {
+            $0.name.localizedCaseInsensitiveContains(query) || $0.effect.localizedCaseInsensitiveContains(query)
+        }.prefix(5)
+        let traps = PMDWikiEncyclopedia.traps.filter {
+            $0.name.localizedCaseInsensitiveContains(query) || $0.effect.localizedCaseInsensitiveContains(query)
+        }.prefix(5)
+        let chapters = PMDExtraData.fullWalkthrough.filter {
+            $0.title.localizedCaseInsensitiveContains(query) || $0.dungeon.localizedCaseInsensitiveContains(query)
+        }.prefix(4)
+
+        let total = pokes.count + items.count + dungeons.count + bosses.count + skills.count + traps.count + chapters.count
+        if total == 0 {
+            VStack(spacing: 8) {
+                Image(systemName: "magnifyingglass")
+                    .font(.title2)
+                    .foregroundColor(t.secondaryText)
+                Text("No results for \"\(query)\"")
+                    .font(.subheadline.bold())
+                Text("Try searching a Pokémon, item, dungeon, boss, IQ skill, or trap.")
+                    .font(.caption)
+                    .foregroundColor(t.secondaryText)
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 24)
+            .pmdCard()
+        } else {
+            if !pokes.isEmpty {
+                searchGroupHeader("Pokémon", t: t)
+                ForEach(Array(pokes)) { p in
+                    Button { navPath.append(.article(.pokemon(p))) } label: {
+                        HStack(spacing: 10) {
+                            CachedPokemonPortrait(dexID: p.id, fallbackSymbol: "sparkles", size: 40)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(String(format: "#%03d %@", p.id, p.name)).font(.subheadline.bold())
+                                Text(p.types.joined(separator: " / ")).font(.caption2).foregroundColor(t.accent)
+                            }
+                            Spacer()
+                            Image(systemName: "chevron.right").font(.caption).foregroundColor(t.secondaryText)
+                        }
+                        .pmdCard()
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            if !items.isEmpty {
+                searchGroupHeader("Items", t: t)
+                ForEach(Array(items)) { item in
+                    Button { navPath.append(.article(.item(item))) } label: {
+                        HStack(spacing: 10) {
+                            CachedItemSpriteView(spriteKey: item.spriteKey, tintColor: t.gold, size: 36)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(item.name).font(.subheadline.bold())
+                                Text(item.effect).font(.caption2).foregroundColor(t.secondaryText).lineLimit(1)
+                            }
+                            Spacer()
+                            Image(systemName: "chevron.right").font(.caption).foregroundColor(t.secondaryText)
+                        }
+                        .pmdCard()
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            if !dungeons.isEmpty {
+                searchGroupHeader("Dungeons", t: t)
+                ForEach(Array(dungeons)) { d in
+                    Button { navPath.append(.article(.dungeon(d))) } label: {
+                        HStack {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(d.name).font(.subheadline.bold())
+                                Text("\(d.arc) • \(d.floors)").font(.caption2).foregroundColor(t.accent)
+                            }
+                            Spacer()
+                            Image(systemName: "chevron.right").font(.caption).foregroundColor(t.secondaryText)
+                        }
+                        .pmdCard()
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            if !bosses.isEmpty {
+                searchGroupHeader("Bosses", t: t)
+                ForEach(Array(bosses)) { b in
+                    Button { navPath.append(.article(.boss(b))) } label: {
+                        HStack(spacing: 10) {
+                            CachedPokemonPortrait(dexID: b.id, fallbackSymbol: "flame.fill", size: 40)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(b.name).font(.subheadline.bold())
+                                Text("\(b.location) • \(b.hp)").font(.caption2).foregroundColor(t.gold)
+                            }
+                            Spacer()
+                            Image(systemName: "chevron.right").font(.caption).foregroundColor(t.secondaryText)
+                        }
+                        .pmdCard()
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            if !skills.isEmpty {
+                searchGroupHeader("IQ Skills", t: t)
+                ForEach(Array(skills)) { s in
+                    Button { navPath.append(.category(.iq)) } label: {
+                        VStack(alignment: .leading, spacing: 3) {
+                            HStack {
+                                Text(s.name).font(.subheadline.bold())
+                                Spacer()
+                                Text(s.iqRequired).font(.caption2.bold()).foregroundColor(t.gold)
+                            }
+                            Text(s.effect).font(.caption2).foregroundColor(t.secondaryText).lineLimit(2)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .pmdCard()
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            if !traps.isEmpty {
+                searchGroupHeader("Dungeon Traps", t: t)
+                ForEach(Array(traps)) { tr in
+                    Button { navPath.append(.category(.hazards)) } label: {
+                        VStack(alignment: .leading, spacing: 3) {
+                            HStack {
+                                Text(tr.name).font(.subheadline.bold())
+                                Spacer()
+                                Text(tr.danger).font(.caption2.bold()).foregroundColor(.orange)
+                            }
+                            Text(tr.effect).font(.caption2).foregroundColor(t.secondaryText).lineLimit(2)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .pmdCard()
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            if !chapters.isEmpty {
+                searchGroupHeader("Story Chapters", t: t)
+                ForEach(Array(chapters)) { ch in
+                    Button { navPath.append(.article(.chapter(ch))) } label: {
+                        HStack {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("\(ch.chapter): \(ch.title)").font(.subheadline.bold())
+                                Text(ch.dungeon).font(.caption2).foregroundColor(t.gold)
+                            }
+                            Spacer()
+                            Image(systemName: "chevron.right").font(.caption).foregroundColor(t.secondaryText)
+                        }
+                        .pmdCard()
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+        }
+    }
+
+    private func searchGroupHeader(_ title: String, t: PMDAppTheme) -> some View {
+        Text(title.uppercased())
+            .font(.caption.bold())
+            .tracking(0.8)
+            .foregroundColor(t.gold)
+            .padding(.top, 4)
+    }
+}
+
+private struct WikiCategoryDetailScreen: View {
+    let category: WikiCategory
+    let onOpenArticle: (WikiArticleTarget) -> Void
+
+    @ObservedObject private var gameItems = SkyItemLibrary.shared
+    @ObservedObject private var themeMgr = PMDThemeManager.shared
     @State private var searchText: String = ""
     @State private var pokedexFilter: PokedexFilter = .all
     @State private var itemFilter: ItemCategoryFilter = .all
     @State private var isGridView: Bool = true
-    @State private var navPath: [WikiArticleTarget] = []
     @State private var showingItemImporter = false
     @AppStorage("pmdRoadmapCompleted") private var completedStepsRaw: String = ""
 
@@ -443,152 +801,115 @@ struct PMDWikiView: View {
 
     var body: some View {
         let t = themeMgr.current
-        NavigationStack(path: $navPath) {
-            VStack(spacing: 10) {
-                categoryBar(t: t)
-                searchBar(t: t)
-                if selectedCategory == .pokedex {
-                    pokedexFilterBar(t: t)
-                } else if selectedCategory == .items {
-                    itemFilterBar(t: t)
-                }
-                ScrollView {
-                    LazyVStack(spacing: 12) {
-                        wikiCategoryContent(t: t)
+        Group {
+            switch category {
+            case .iq:
+                WikiIQEncyclopediaView()
+            case .hazards:
+                WikiTrapsAndConditionsView()
+            case .legendaries:
+                WikiLegendariesAndRanksView(onNavigate: onOpenArticle)
+            default:
+                VStack(spacing: 10) {
+                    if category != .episodes {
+                        searchAndFilterBar(t: t)
                     }
-                    .padding(.horizontal)
-                    .padding(.bottom, 24)
+                    ScrollView {
+                        LazyVStack(spacing: 12) {
+                            wikiCategoryContent(t: t)
+                        }
+                        .padding(.horizontal)
+                        .padding(.bottom, 24)
+                    }
                 }
-            }
-            .navigationDestination(for: WikiArticleTarget.self) { target in
-                WikiArticleDetailView(target: target) { nextTarget in
-                    navPath.append(nextTarget)
-                }
-            }
-            .sheet(isPresented: $showingItemImporter) {
-                SkyDocumentPicker { url in
-                    gameItems.importAndReport(url)
-                    showingItemImporter = false
-                } onCancel: {
-                    showingItemImporter = false
+                .background(PMDAtmosphericBackground())
+                .navigationTitle(category.rawValue)
+                .navigationBarTitleDisplayMode(.inline)
+                .sheet(isPresented: $showingItemImporter) {
+                    SkyDocumentPicker { url in
+                        gameItems.importAndReport(url)
+                        showingItemImporter = false
+                    } onCancel: {
+                        showingItemImporter = false
+                    }
                 }
             }
         }
     }
 
-    private func categoryBar(t: PMDAppTheme) -> some View {
-        ScrollView(.horizontal, showsIndicators: false) {
+    private func searchAndFilterBar(t: PMDAppTheme) -> some View {
+        HStack(spacing: 8) {
             HStack(spacing: 8) {
-                ForEach(WikiCategory.allCases) { cat in
-                    Button {
-                        withAnimation(.easeInOut(duration: 0.18)) {
-                            selectedCategory = cat
-                        }
-                    } label: {
-                        Label(cat.rawValue, systemImage: cat.icon)
-                            .font(.caption.bold())
-                            .padding(.horizontal, 12)
-                            .padding(.vertical, 9)
-                            .background(selectedCategory == cat ? t.gold : t.cardBackground, in: RoundedRectangle(cornerRadius: 10))
-                            .foregroundColor(selectedCategory == cat ? t.inkText : t.primaryText)
-                            .overlay(
-                                RoundedRectangle(cornerRadius: 10)
-                                    .stroke(selectedCategory == cat ? t.gold : t.cardBorder.opacity(0.45), lineWidth: 1.1)
-                            )
+                Image(systemName: "magnifyingglass")
+                    .foregroundColor(t.secondaryText)
+                TextField("Filter \(category.rawValue)...", text: $searchText)
+                    .foregroundColor(t.primaryText)
+                if !searchText.isEmpty {
+                    Button { searchText = "" } label: {
+                        Image(systemName: "xmark.circle.fill")
+                            .foregroundColor(t.secondaryText)
                     }
                     .buttonStyle(.plain)
                 }
             }
-            .padding(.horizontal)
-        }
-        .padding(.top, 8)
-    }
+            .padding(10)
+            .background(t.cardBackground, in: RoundedRectangle(cornerRadius: 12))
+            .overlay(RoundedRectangle(cornerRadius: 12).stroke(t.cardBorder.opacity(0.55), lineWidth: 1))
 
-    private func searchBar(t: PMDAppTheme) -> some View {
-        HStack(spacing: 8) {
-            Image(systemName: "magnifyingglass")
-                .foregroundColor(t.secondaryText)
-            TextField("Search \(selectedCategory.rawValue)...", text: $searchText)
-                .foregroundColor(t.primaryText)
-            if !searchText.isEmpty {
-                Button { searchText = "" } label: {
-                    Image(systemName: "xmark.circle.fill")
-                        .foregroundColor(t.secondaryText)
+            if category == .pokedex {
+                Menu {
+                    ForEach(PokedexFilter.allCases) { f in
+                        Button(f.rawValue) { pokedexFilter = f }
+                    }
+                } label: {
+                    HStack(spacing: 4) {
+                        Text(pokedexFilter == .all ? "Filter" : pokedexFilter.rawValue)
+                            .font(.caption.bold())
+                            .lineLimit(1)
+                        Image(systemName: "line.3.horizontal.decrease.circle.fill")
+                    }
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 10)
+                    .background(pokedexFilter == .all ? t.panelSurface : t.gold, in: RoundedRectangle(cornerRadius: 12))
+                    .foregroundColor(pokedexFilter == .all ? t.primaryText : t.inkText)
                 }
-            }
-            if selectedCategory == .pokedex {
+
                 Button {
                     withAnimation { isGridView.toggle() }
                 } label: {
                     Image(systemName: isGridView ? "list.bullet" : "square.grid.3x3.fill")
+                        .padding(10)
+                        .background(t.panelSurface, in: RoundedRectangle(cornerRadius: 12))
                         .foregroundColor(t.gold)
                 }
+                .buttonStyle(.plain)
+            } else if category == .items {
+                Menu {
+                    ForEach(ItemCategoryFilter.allCases) { f in
+                        Button(f.rawValue) { itemFilter = f }
+                    }
+                } label: {
+                    HStack(spacing: 4) {
+                        Text(itemFilter == .all ? "Category" : itemFilter.rawValue)
+                            .font(.caption.bold())
+                            .lineLimit(1)
+                        Image(systemName: "chevron.down")
+                            .font(.caption2.bold())
+                    }
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 10)
+                    .background(itemFilter == .all ? t.panelSurface : t.gold, in: RoundedRectangle(cornerRadius: 12))
+                    .foregroundColor(itemFilter == .all ? t.primaryText : t.inkText)
+                }
             }
         }
-        .padding(10)
-        .background(t.cardBackground)
-        .cornerRadius(12)
-        .overlay(RoundedRectangle(cornerRadius: 12).stroke(t.cardBorder.opacity(0.6), lineWidth: 1))
         .padding(.horizontal)
-    }
-
-    @ViewBuilder
-    private func itemFilterBar(t: PMDAppTheme) -> some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 8) {
-                ForEach(ItemCategoryFilter.allCases) { f in
-                    let isSelected = itemFilter == f
-                    Button {
-                        withAnimation(.easeInOut(duration: 0.14)) {
-                            itemFilter = f
-                        }
-                    } label: {
-                        Text(f.rawValue)
-                            .font(.caption.bold())
-                            .padding(.horizontal, 12)
-                            .padding(.vertical, 7)
-                            .background(isSelected ? t.gold : t.cardBackground, in: RoundedRectangle(cornerRadius: 10))
-                            .foregroundColor(isSelected ? t.inkText : t.primaryText)
-                            .overlay(
-                                RoundedRectangle(cornerRadius: 10)
-                                    .stroke(isSelected ? t.gold : t.cardBorder.opacity(0.45), lineWidth: 1)
-                            )
-                    }
-                    .buttonStyle(.plain)
-                }
-            }
-            .padding(.horizontal)
-        }
-    }
-
-    private func pokedexFilterBar(t: PMDAppTheme) -> some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 6) {
-                ForEach(PokedexFilter.allCases) { f in
-                    Button {
-                        pokedexFilter = f
-                    } label: {
-                        Text(f.rawValue)
-                            .font(.caption.bold())
-                            .padding(.horizontal, 12)
-                            .padding(.vertical, 7)
-                            .background(pokedexFilter == f ? t.gold : t.cardBackground, in: RoundedRectangle(cornerRadius: 10))
-                            .foregroundColor(pokedexFilter == f ? t.inkText : t.primaryText)
-                            .overlay(
-                                RoundedRectangle(cornerRadius: 10)
-                                    .stroke(pokedexFilter == f ? t.gold : t.cardBorder.opacity(0.45), lineWidth: 1)
-                            )
-                    }
-                    .buttonStyle(.plain)
-                }
-            }
-            .padding(.horizontal)
-        }
+        .padding(.top, 8)
     }
 
     @ViewBuilder
     private func wikiCategoryContent(t: PMDAppTheme) -> some View {
-        switch selectedCategory {
+        switch category {
         case .story:
             storyListSection(t: t)
         case .pokedex:
@@ -596,11 +917,15 @@ struct PMDWikiView: View {
         case .items:
             itemsListSection(t: t)
         case .dungeons:
-            dungeonsListSection(t: t)
+            dungeonsOnlySection(t: t)
+        case .bosses:
+            bossesOnlySection(t: t)
         case .episodes:
             episodesListSection(t: t)
         case .mechanics:
             mechanicsListSection(t: t)
+        case .iq, .hazards, .legendaries:
+            EmptyView()
         }
     }
 
@@ -625,7 +950,7 @@ struct PMDWikiView: View {
                     .buttonStyle(.plain)
 
                     Button {
-                        navPath.append(.chapter(ch))
+                        onOpenArticle(.chapter(ch))
                     } label: {
                         HStack(spacing: 10) {
                             CachedPokemonPortrait(dexID: ch.bossDexID, fallbackSymbol: "book.fill", size: 48)
@@ -662,7 +987,7 @@ struct PMDWikiView: View {
             LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
                 ForEach(filteredPokedex) { p in
                     Button {
-                        navPath.append(.pokemon(p))
+                        onOpenArticle(.pokemon(p))
                     } label: {
                         VStack(spacing: 5) {
                             CachedPokemonPortrait(dexID: p.id, fallbackSymbol: "sparkles", size: 64)
@@ -693,7 +1018,7 @@ struct PMDWikiView: View {
         } else {
             ForEach(filteredPokedex) { p in
                 Button {
-                    navPath.append(.pokemon(p))
+                    onOpenArticle(.pokemon(p))
                 } label: {
                     HStack(spacing: 12) {
                         CachedPokemonPortrait(dexID: p.id, fallbackSymbol: "sparkles", size: 54)
@@ -746,7 +1071,7 @@ struct PMDWikiView: View {
         }
         ForEach(filteredItems) { item in
             Button {
-                navPath.append(.item(item))
+                onOpenArticle(.item(item))
             } label: {
                 HStack(spacing: 12) {
                     CachedItemSpriteView(spriteKey: item.spriteKey, tintColor: t.gold, size: 50)
@@ -778,14 +1103,10 @@ struct PMDWikiView: View {
     }
 
     @ViewBuilder
-    private func dungeonsListSection(t: PMDAppTheme) -> some View {
-        Text("Major Boss Articles")
-            .font(.headline)
-            .foregroundColor(t.gold)
-            .frame(maxWidth: .infinity, alignment: .leading)
+    private func bossesOnlySection(t: PMDAppTheme) -> some View {
         ForEach(filteredBosses) { b in
             Button {
-                navPath.append(.boss(b))
+                onOpenArticle(.boss(b))
             } label: {
                 HStack(spacing: 12) {
                     CachedPokemonPortrait(dexID: b.id, fallbackSymbol: "flame.fill", size: 56)
@@ -810,15 +1131,13 @@ struct PMDWikiView: View {
             }
             .buttonStyle(.plain)
         }
+    }
 
-        Text("Dungeon Articles")
-            .font(.headline)
-            .foregroundColor(t.gold)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.top, 4)
+    @ViewBuilder
+    private func dungeonsOnlySection(t: PMDAppTheme) -> some View {
         ForEach(filteredDungeons) { d in
             Button {
-                navPath.append(.dungeon(d))
+                onOpenArticle(.dungeon(d))
             } label: {
                 HStack {
                     VStack(alignment: .leading, spacing: 4) {
@@ -827,9 +1146,11 @@ struct PMDWikiView: View {
                         Text("\(d.arc) • \(d.floors)")
                             .font(.caption.bold())
                             .foregroundColor(t.accent)
-                        Text("Boss: \(d.boss)")
-                            .font(.caption2)
-                            .foregroundColor(t.secondaryText)
+                        if !d.boss.isEmpty && d.boss != "None" {
+                            Text("Boss: \(d.boss)")
+                                .font(.caption2)
+                                .foregroundColor(t.secondaryText)
+                        }
                     }
                     Spacer()
                     Image(systemName: "chevron.right")
@@ -846,7 +1167,7 @@ struct PMDWikiView: View {
     private func episodesListSection(t: PMDAppTheme) -> some View {
         ForEach(PMDWikiDatabase.specialEpisodes) { ep in
             Button {
-                navPath.append(.episode(ep))
+                onOpenArticle(.episode(ep))
             } label: {
                 HStack(spacing: 12) {
                     CachedPokemonPortrait(dexID: ep.protagonistDexID, fallbackSymbol: "film.fill", size: 58)
@@ -905,7 +1226,7 @@ struct PMDWikiView: View {
                         HStack(spacing: 6) {
                             ForEach(resolvedLinks, id: \.0) { title, target in
                                 Button {
-                                    navPath.append(target)
+                                    onOpenArticle(target)
                                 } label: {
                                     Label(title, systemImage: "arrow.right.circle.fill")
                                         .font(.caption2.bold())
@@ -944,11 +1265,11 @@ struct PMDWikiView: View {
             .pmdCard()
         }
 
-        Text("IQ Groups (A–H)")
+        Text("IQ Groups (A–J)")
             .font(.headline)
             .foregroundColor(t.gold)
             .frame(maxWidth: .infinity, alignment: .leading)
-        ForEach(PMDWikiDatabase.iqGroups) { g in
+        ForEach(PMDWikiEncyclopedia.allIQGroups) { g in
             VStack(alignment: .leading, spacing: 4) {
                 Text(g.group)
                     .font(.subheadline.bold())
@@ -997,7 +1318,8 @@ struct PMDWikiView: View {
     }
 
     private var filteredMechanicGuides: [MechanicGuideEntry] {
-        searchText.isEmpty ? PMDExtraData.mechanicGuides : PMDExtraData.mechanicGuides.filter {
+        let all = PMDExtraData.mechanicGuides + PMDWikiEncyclopedia.extraMechanics
+        return searchText.isEmpty ? all : all.filter {
             $0.title.localizedCaseInsensitiveContains(searchText) ||
             $0.summary.localizedCaseInsensitiveContains(searchText) ||
             $0.details.localizedCaseInsensitiveContains(searchText)
@@ -1171,11 +1493,55 @@ struct WikiArticleDetailView: View {
         articleSection(title: "Boss & Key Loot (\(d.boss))", icon: "sparkles", bodyText: "Key Loot: \(d.keyLoot)\n\nField Strategy: \(d.tips)", accent: t.accent)
         }
         if let list = PMDWikiDatabase.encounters[d.name] {
-            articleSection(title: "Wild Pokémon by floor", icon: "stairs",
-                bodyText: list.rows.map { "\($0[0])  •  \($0[1])" }.joined(separator: "\n"), accent: t.gold)
-            if let url = URL(string: "https://www.serebii.net/dungeonsky/dungeon/" + list.file) {
-                Link("Floor data · Serebii", destination: url)
+            VStack(alignment: .leading, spacing: 8) {
+                Label("Wild Pokémon by Floor (\(list.rows.count))", systemImage: "stairs")
+                    .font(.headline)
+                    .foregroundColor(t.gold)
+                ForEach(Array(list.rows.enumerated()), id: \.offset) { _, row in
+                    let rawName = row.first ?? ""
+                    let cleanName = rawName.split(separator: "(").first.map { String($0).trimmingCharacters(in: .whitespaces) } ?? rawName
+                    let floorsText = row.count > 1 ? row[1] : ""
+                    let match = PMDWikiDatabase.pokedex.first { $0.name.caseInsensitiveCompare(cleanName) == .orderedSame }
+                    if let poke = match {
+                        Button {
+                            onNavigate(.pokemon(poke))
+                        } label: {
+                            HStack(spacing: 10) {
+                                CachedPokemonPortrait(dexID: poke.id, fallbackSymbol: "sparkles", size: 34)
+                                Text(rawName)
+                                    .font(.caption.bold())
+                                    .foregroundColor(t.primaryText)
+                                Spacer()
+                                Text(floorsText)
+                                    .font(.caption2.bold().monospacedDigit())
+                                    .foregroundColor(t.accent)
+                                Image(systemName: "chevron.right")
+                                    .font(.system(size: 10, weight: .bold))
+                                    .foregroundColor(t.secondaryText)
+                            }
+                            .padding(.vertical, 4)
+                            .padding(.horizontal, 8)
+                            .background(t.panelSurface.opacity(0.55), in: RoundedRectangle(cornerRadius: 8))
+                        }
+                        .buttonStyle(.plain)
+                    } else {
+                        HStack {
+                            Text(rawName)
+                                .font(.caption.bold())
+                                .foregroundColor(t.primaryText)
+                            Spacer()
+                            Text(floorsText)
+                                .font(.caption2.bold().monospacedDigit())
+                                .foregroundColor(t.accent)
+                        }
+                        .padding(.vertical, 4)
+                        .padding(.horizontal, 8)
+                        .background(t.panelSurface.opacity(0.45), in: RoundedRectangle(cornerRadius: 8))
+                    }
+                }
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .pmdCard()
         }
         WikiCrossLinksSection(links: d.relatedLinks, onNavigate: onNavigate)
     }

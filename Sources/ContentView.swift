@@ -1,39 +1,49 @@
 ﻿import SwiftUI
 
 enum MainTab: Int, CaseIterable, Identifiable {
-    case rescue = 0
-    case wonderMail = 1
-    case wiki = 2
-    case tools = 3
-    case saved = 4
+    case liveLink = 0
+    case mail     = 1
+    case wiki     = 2
+    case tools    = 3
+    case help     = 4
 
     var id: Int { rawValue }
 
     var title: String {
         switch self {
-        case .rescue:     return "SOS Rescue"
-        case .wonderMail: return "Wonder Mail"
-        case .wiki:       return "Sky Wiki"
-        case .tools:      return "Tools"
-        case .saved:      return "Saved"
+        case .liveLink: return "Live Link"
+        case .mail:     return "Mail & 3DS"
+        case .wiki:     return "Sky Wiki"
+        case .tools:    return "Tools"
+        case .help:     return "Help"
         }
     }
 
     var icon: String {
         switch self {
-        case .rescue:     return "cross.case.fill"
-        case .wonderMail: return "envelope.badge.fill"
-        case .wiki:       return "book.closed.fill"
-        case .tools:      return "wrench.and.screwdriver.fill"
-        case .saved:      return "bookmark.fill"
+        case .liveLink: return "wifi"
+        case .mail:     return "envelope.badge.fill"
+        case .wiki:     return "book.closed.fill"
+        case .tools:    return "wrench.and.screwdriver.fill"
+        case .help:     return "questionmark.circle.fill"
         }
     }
+}
+
+enum MailHubDestination: Hashable, Identifiable {
+    case wonderMail
+    case rescue
+    case wirelessSync
+    case savedCodes
+
+    var id: Self { self }
 }
 
 final class PMDRouter: ObservableObject {
     static let shared = PMDRouter()
 
-    @Published var activeTab: MainTab = .rescue
+    @Published var activeTab: MainTab = .liveLink
+    @Published var pendingMailDestination: MailHubDestination?
     @Published var pendingDungeonID: Int?
     @Published var pendingFloor: Int?
     @Published var pendingRewardItem: NamedID?
@@ -44,7 +54,8 @@ final class PMDRouter: ObservableObject {
         pendingFloor = floor
         pendingRewardItem = rewardItem
         pendingRequestID = UUID()
-        activeTab = .wonderMail
+        pendingMailDestination = .wonderMail
+        activeTab = .mail
     }
 
     func consumeWonderMailPrefill() -> (dungeonID: Int?, floor: Int?, rewardItem: NamedID?)? {
@@ -116,32 +127,14 @@ struct ContentView: View {
         ZStack {
             PMDAtmosphericBackground()
 
-            NavigationStack {
-                VStack(spacing: 0) {
-                    teamBadgeHeader(t: t)
-                    activeTabContent
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    bottomNavBar(t: t)
-                }
-                .background(PMDAtmosphericBackground())
-                .navigationTitle("Explorers of Sky")
-                .navigationBarTitleDisplayMode(.inline)
-                .toolbar {
-                    ToolbarItem(placement: .topBarLeading) {
-                        themeMenuButton(t: t)
-                    }
-                    ToolbarItem(placement: .topBarTrailing) {
-                        Button {
-                            showTeamCustomizer = true
-                        } label: {
-                            Image(systemName: "person.2.badge.gearshape.fill")
-                                .foregroundColor(t.accent)
-                        }
-                    }
-                }
-                .sheet(isPresented: $showTeamCustomizer) {
-                    TeamBadgeCustomizerSheet(teamName: $teamName, heroDexID: $heroDexID, partnerDexID: $partnerDexID)
-                }
+            VStack(spacing: 0) {
+                teamBadgeHeader(t: t)
+                activeTabContent
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                bottomNavBar(t: t)
+            }
+            .sheet(isPresented: $showTeamCustomizer) {
+                TeamBadgeCustomizerSheet(teamName: $teamName, heroDexID: $heroDexID, partnerDexID: $partnerDexID)
             }
             .preferredColorScheme(t.isLight ? .light : .dark)
 
@@ -165,37 +158,38 @@ struct ContentView: View {
                 }
             }
         } label: {
-            HStack(spacing: 4) {
-                Image(systemName: "paintpalette.fill")
-                Text("Theme")
-                    .font(.caption.bold())
-            }
-            .foregroundColor(t.gold)
+            Image(systemName: "paintpalette.fill")
+                .font(.system(size: 14, weight: .bold))
+                .foregroundColor(t.gold)
+                .padding(7)
+                .background(t.innerBezel.opacity(0.65), in: RoundedRectangle(cornerRadius: 8))
+                .overlay(RoundedRectangle(cornerRadius: 8).stroke(t.gold.opacity(0.55), lineWidth: 1))
         }
+        .accessibilityLabel("Change Theme")
     }
 
     private func teamBadgeHeader(t: PMDAppTheme) -> some View {
-        HStack(spacing: 10) {
+        HStack(spacing: 8) {
             Button {
                 showTeamCustomizer = true
             } label: {
                 HStack(spacing: 6) {
-                    CachedPokemonPortrait(dexID: heroDexID, fallbackSymbol: "star.fill", size: 36)
-                    CachedPokemonPortrait(dexID: partnerDexID, fallbackSymbol: "heart.fill", size: 36)
+                    CachedPokemonPortrait(dexID: heroDexID, fallbackSymbol: "star.fill", size: 32)
+                    CachedPokemonPortrait(dexID: partnerDexID, fallbackSymbol: "heart.fill", size: 32)
                     VStack(alignment: .leading, spacing: 1) {
                         Text(teamName)
                             .font(.caption.bold())
                             .foregroundColor(t.gold)
                             .lineLimit(1)
-                        Text("Tap to customize team")
-                            .font(.system(size: 10))
+                        Text("Explorers of Sky")
+                            .font(.system(size: 9.5, weight: .semibold))
                             .foregroundColor(t.secondaryText)
                     }
                 }
             }
             .buttonStyle(.plain)
 
-            Spacer()
+            Spacer(minLength: 4)
 
             Picker("Region", selection: selectedRegion) {
                 ForEach(GameRegion.allCases) { r in
@@ -203,35 +197,43 @@ struct ContentView: View {
                 }
             }
             .pickerStyle(.menu)
-            .padding(.horizontal, 8)
+            .padding(.horizontal, 7)
             .padding(.vertical, 4)
             .background(t.innerBezel.opacity(0.65))
             .cornerRadius(8)
-            .overlay(RoundedRectangle(cornerRadius: 8).stroke(t.gold.opacity(0.6), lineWidth: 1))
+            .overlay(RoundedRectangle(cornerRadius: 8).stroke(t.gold.opacity(0.55), lineWidth: 1))
             .tint(t.gold)
+
+            themeMenuButton(t: t)
         }
         .padding(.horizontal, 12)
-        .padding(.vertical, 8)
+        .padding(.vertical, 6)
         .background(t.cardBackground)
-        .overlay(Rectangle().frame(height: 1.5).foregroundColor(t.gold.opacity(0.65)), alignment: .bottom)
+        .overlay(Rectangle().frame(height: 1.2).foregroundColor(t.gold.opacity(0.6)), alignment: .bottom)
     }
 
     @ViewBuilder
     private var activeTabContent: some View {
         switch router.activeTab {
-        case .rescue:
-            RescueConverterView(
+        case .liveLink:
+            ScrollView {
+                LiveLinkView()
+                    .padding(.horizontal, 12)
+                    .padding(.top, 10)
+                    .padding(.bottom, 24)
+            }
+            .background(PMDAtmosphericBackground())
+        case .mail:
+            MailAnd3DSHubView(
                 region: selectedRegion.wrappedValue,
-                onSaveCode: { title, code in
+                savedEntries: savedEntries,
+                onSaveRescue: { title, code in
                     addSavedEntry(title: title, category: "A-OK Rescue", region: selectedRegion.wrappedValue, code: code)
-                }
-            )
-        case .wonderMail:
-            WonderMailGeneratorView(
-                region: selectedRegion.wrappedValue,
-                onSaveCode: { title, code in
+                },
+                onSaveWonderMail: { title, code in
                     addSavedEntry(title: title, category: "Wonder Mail S", region: selectedRegion.wrappedValue, code: code)
-                }
+                },
+                onUpdateSaved: updateSavedEntries
             )
         case .wiki:
             PMDWikiView()
@@ -241,11 +243,8 @@ struct ContentView: View {
                     addSavedEntry(title: title, category: "Wonder Mail S", region: selectedRegion.wrappedValue, code: code)
                 }
             )
-        case .saved:
-            SavedHistoryView(
-                entries: savedEntries,
-                onUpdate: updateSavedEntries
-            )
+        case .help:
+            PMDHelpGuideView()
         }
     }
 
@@ -263,14 +262,14 @@ struct ContentView: View {
                         ZStack(alignment: .topTrailing) {
                             Image(systemName: tab.icon)
                                 .font(.system(size: 16, weight: .bold))
-                            if tab == .saved && !savedEntries.isEmpty {
+                            if tab == .mail && !savedEntries.isEmpty {
                                 Text("\(savedEntries.count)")
                                     .font(.system(size: 8, weight: .heavy))
                                     .padding(.horizontal, 4)
-                                    .background(t.gold)
-                                    .foregroundColor(.black)
+                                    .background(isSelected ? t.inkText : t.gold)
+                                    .foregroundColor(isSelected ? t.gold : .black)
                                     .clipShape(Capsule())
-                                    .offset(x: 8, y: -4)
+                                    .offset(x: 9, y: -4)
                             }
                         }
                         Text(tab.title)
@@ -290,6 +289,169 @@ struct ContentView: View {
         .padding(.bottom, 6)
         .background(t.cardBackground)
         .overlay(Rectangle().frame(height: 1.5).foregroundColor(t.gold.opacity(0.65)), alignment: .top)
+    }
+}
+
+private struct MailAnd3DSHubView: View {
+    let region: GameRegion
+    let savedEntries: [SavedCodeEntry]
+    let onSaveRescue: (String, String) -> Void
+    let onSaveWonderMail: (String, String) -> Void
+    let onUpdateSaved: ([SavedCodeEntry]) -> Void
+
+    @ObservedObject private var themeMgr = PMDThemeManager.shared
+    @ObservedObject private var router = PMDRouter.shared
+    @State private var navPath: [MailHubDestination] = []
+
+    var body: some View {
+        let t = themeMgr.current
+        NavigationStack(path: $navPath) {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 14) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        HStack(spacing: 10) {
+                            Image(systemName: "envelope.badge.fill")
+                                .font(.title2)
+                                .foregroundColor(t.gold)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("Mail, Rescue & 3DS Sync")
+                                    .font(.title3.bold())
+                                    .foregroundColor(t.gold)
+                                Text("Wonder Mail S, SOS/A-OK revives, Wi-Fi saves & code vault")
+                                    .font(.caption)
+                                    .foregroundColor(t.secondaryText)
+                            }
+                        }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .pmdCard()
+
+                    hubCard(
+                        title: "Wonder Mail S Generator",
+                        subtitle: "Create custom EU/US/JP missions, Legend unlocks, Golden Seeds & Seven Treasures",
+                        icon: "envelope.open.fill",
+                        tint: t.gold,
+                        badge: region.rawValue,
+                        t: t
+                    ) { navPath.append(.wonderMail) }
+
+                    hubCard(
+                        title: "SOS / A-OK Rescue Converter",
+                        subtitle: "Instant revive passwords with high-contrast keypad & camera scanner",
+                        icon: "cross.case.fill",
+                        tint: .red,
+                        badge: "54-char",
+                        t: t
+                    ) { navPath.append(.rescue) }
+
+                    hubCard(
+                        title: "Wireless 3DS Save Sync",
+                        subtitle: "Pull & restore your 128 KiB .sav over Wi-Fi via sky-sync-3ds.3dsx (TCP 49521)",
+                        icon: "arrow.triangle.2.circlepath.circle.fill",
+                        tint: .green,
+                        badge: "Wi-Fi",
+                        t: t
+                    ) { navPath.append(.wirelessSync) }
+
+                    hubCard(
+                        title: "Saved Codes Vault",
+                        subtitle: "Quickly copy or favorite your generated Wonder Mail S & A-OK rescue codes",
+                        icon: "bookmark.fill",
+                        tint: .cyan,
+                        badge: "\(savedEntries.count) saved",
+                        t: t
+                    ) { navPath.append(.savedCodes) }
+                }
+                .padding(.horizontal)
+                .padding(.top, 10)
+                .padding(.bottom, 24)
+            }
+            .background(PMDAtmosphericBackground())
+            .navigationBarHidden(true)
+            .navigationDestination(for: MailHubDestination.self) { dest in
+                switch dest {
+                case .wonderMail:
+                    WonderMailGeneratorView(region: region, onSaveCode: onSaveWonderMail)
+                        .navigationTitle("Wonder Mail S")
+                        .navigationBarTitleDisplayMode(.inline)
+                case .rescue:
+                    RescueConverterView(region: region, onSaveCode: onSaveRescue)
+                        .navigationTitle("SOS / A-OK Rescue")
+                        .navigationBarTitleDisplayMode(.inline)
+                case .wirelessSync:
+                    ScrollView {
+                        WirelessSyncView()
+                            .padding()
+                    }
+                    .background(PMDAtmosphericBackground())
+                    .navigationTitle("Wireless 3DS Sync")
+                    .navigationBarTitleDisplayMode(.inline)
+                case .savedCodes:
+                    SavedHistoryView(entries: savedEntries, onUpdate: onUpdateSaved)
+                        .navigationTitle("Saved Codes")
+                        .navigationBarTitleDisplayMode(.inline)
+                }
+            }
+            .onAppear { consumePendingDestination() }
+            .onChange(of: router.pendingRequestID) { _ in consumePendingDestination() }
+        }
+    }
+
+    private func consumePendingDestination() {
+        if let dest = router.pendingMailDestination {
+            router.pendingMailDestination = nil
+            if navPath.last != dest {
+                navPath = [dest]
+            }
+        }
+    }
+
+    private func hubCard(
+        title: String,
+        subtitle: String,
+        icon: String,
+        tint: Color,
+        badge: String,
+        t: PMDAppTheme,
+        action: @escaping () -> Void
+    ) -> some View {
+        Button(action: action) {
+            HStack(spacing: 14) {
+                ZStack {
+                    RoundedRectangle(cornerRadius: 12)
+                        .fill(tint.opacity(0.2))
+                        .frame(width: 48, height: 48)
+                    Image(systemName: icon)
+                        .font(.system(size: 20, weight: .bold))
+                        .foregroundColor(tint)
+                }
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack {
+                        Text(title)
+                            .font(.headline)
+                            .foregroundColor(t.primaryText)
+                        Spacer()
+                        Text(badge)
+                            .font(.system(size: 10, weight: .heavy))
+                            .foregroundColor(t.gold)
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 3)
+                            .background(t.innerBezel.opacity(0.75), in: Capsule())
+                    }
+                    Text(subtitle)
+                        .font(.caption)
+                        .foregroundColor(t.secondaryText)
+                        .multilineTextAlignment(.leading)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                Image(systemName: "chevron.right")
+                    .font(.caption.bold())
+                    .foregroundColor(t.secondaryText)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .pmdCard()
+        }
+        .buttonStyle(.plain)
     }
 }
 
