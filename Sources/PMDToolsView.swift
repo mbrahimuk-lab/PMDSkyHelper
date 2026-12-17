@@ -1,4 +1,4 @@
-﻿import SwiftUI
+import SwiftUI
 
 enum CompanionToolMode: String, CaseIterable, Identifiable {
     case recruitCalc = "Recruit Rate"
@@ -328,7 +328,7 @@ struct WonderMailDecoderCard: View {
                         .foregroundColor(t.gold)
 
                     Button {
-                        let formatted = PMDCrypto.formatGroups(PMDCrypto.toDisplaySymbols(PMDCrypto.sanitizeScannedPassword(rawInput, expectedLength: 34)), groupSize: 5, perLine: 3)
+                        let formatted = PMDCrypto.formatGroups(PMDCrypto.sanitizeScannedPassword(rawInput, expectedLength: 34), groupSize: 5, perLine: 3)
                         onSaveCode("\(res.rewardItemName) • \(res.dungeonName) B\(res.floor)F", formatted)
                         savedBanner = true
                         DispatchQueue.main.asyncAfter(deadline: .now() + 2) { savedBanner = false }
