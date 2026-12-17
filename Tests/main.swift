@@ -40,8 +40,8 @@ pmd2[14] = 42; pmd2[15] = 20 // stairs (42, 20)
 pmd2[16] = 25; pmd2[17] = 0; pmd2[18] = 18; pmd2[19] = 1
 pmd2[20] = 52; pmd2[21] = 0; pmd2[22] = 64; pmd2[23] = 0
 pmd2[24] = 82; pmd2[25] = 0; pmd2[26] = 100; pmd2[27] = 0
-// Slot 1: Female Riolu (600 + 447 = 1047 = 0x0417), Lv 17, HP 48/60, Belly 100/100
-pmd2[28] = 0x17; pmd2[29] = 0x04; pmd2[30] = 17; pmd2[31] = 0
+// Slot 1: Female Riolu (internal 489 + 600 = 1089 = 0x0441), Lv 17, HP 48/60, Belly 100/100
+pmd2[28] = 0x41; pmd2[29] = 0x04; pmd2[30] = 17; pmd2[31] = 0
 pmd2[32] = 48; pmd2[33] = 0; pmd2[34] = 60; pmd2[35] = 0
 pmd2[36] = 100; pmd2[37] = 0; pmd2[38] = 100; pmd2[39] = 0
 // Mark tile (14, 10) explored in bitfield
@@ -52,6 +52,8 @@ precondition(parsed2.version == 2 && parsed2.frame == 1252 && parsed2.dungeon ==
 precondition(parsed2.party.count == 2)
 precondition(parsed2.party[0].dexID == 25 && parsed2.party[0].isLeader && parsed2.party[0].hp == 52 && parsed2.party[0].belly == 82)
 precondition(parsed2.party[1].dexID == 447 && !parsed2.party[1].isLeader && parsed2.party[1].hp == 48)
+precondition(SkySpeciesID.toNationalDex(438) == 403 && SkySpeciesID.toNationalDex(928) == 300)
+precondition(SkySpeciesID.toNationalDex(391) == 359 && SkySpeciesID.toNationalDex(363) == 335)
 precondition(parsed2.minimap?.isExplored(x: 14, y: 10) == true && parsed2.minimap?.isExplored(x: 0, y: 0) == false)
 precondition(parsed2.minimap?.playerX == 14 && parsed2.minimap?.stairsX == 42)
 precondition(SkyPacket(pmd2.dropLast()) == nil)

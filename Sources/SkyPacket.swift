@@ -1,5 +1,36 @@
 import Foundation
 
+enum SkySpeciesID {
+    /// Converts an Explorers of Sky internal monster_id (1...552, or +600 for secondary gender)
+    /// into its National Pokédex number (1...493), verified against pmdsky-debug enums.h.
+    static func toNationalDex(_ raw: Int) -> Int {
+        let i = (raw > 600 && raw <= 1154) ? (raw - 600) : raw
+        switch i {
+        case 1...200: return i
+        case 201...228: return 201
+        case 229...278: return i - 27
+        case 279: return 251
+        case 280...378: return i - 28
+        case 379...382: return 351
+        case 383...384: return 352
+        case 385...418: return i - 32
+        case 419...421: return 386
+        case 422...446: return i - 35
+        case 447...449: return 412
+        case 450...452: return 413
+        case 453...459: return i - 39
+        case 460...461: return 421
+        case 462...463: return 422
+        case 464...465: return 423
+        case 466...534: return i - 42
+        case 535: return 492
+        case 536: return 487
+        case 552: return 483
+        default: return i
+        }
+    }
+}
+
 struct SkyLivePartyMember: Hashable, Identifiable {
     let slot: Int
     let speciesID: Int
@@ -14,10 +45,7 @@ struct SkyLivePartyMember: Hashable, Identifiable {
     var id: Int { slot }
 
     var dexID: Int {
-        if speciesID > 600 && speciesID <= 1154 {
-            return speciesID - 600
-        }
-        return speciesID
+        SkySpeciesID.toNationalDex(speciesID)
     }
 }
 

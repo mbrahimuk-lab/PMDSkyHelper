@@ -47,21 +47,21 @@ try {
             $packet[14] = 43
             $packet[15] = 16
 
-            # Slot 0: Pikachu (#25) Lv.18 Leader
-            Write-U16LE $packet 16 25
-            $packet[18] = 18
+            # Slot 0: Shinx (internal 438 -> Dex #403) Lv.45 Leader
+            Write-U16LE $packet 16 438
+            $packet[18] = 45
             $packet[19] = 1
-            Write-U16LE $packet 20 ([Math]::Max(20, 64 - $i * 2))
-            Write-U16LE $packet 22 64
+            Write-U16LE $packet 20 ([Math]::Max(30, 122 - $i * 4))
+            Write-U16LE $packet 22 122
             Write-U16LE $packet 24 ([Math]::Max(10, 95 - $i))
             Write-U16LE $packet 26 100
 
-            # Slot 1: Riolu (#447) Lv.17 Partner
-            Write-U16LE $packet 28 447
-            $packet[30] = 17
+            # Slot 1: Female Skitty (internal 928 -> Dex #300) Lv.43 Partner
+            Write-U16LE $packet 28 928
+            $packet[30] = 43
             $packet[31] = 0
-            Write-U16LE $packet 32 ([Math]::Max(24, 58 - $i))
-            Write-U16LE $packet 34 58
+            Write-U16LE $packet 32 ([Math]::Max(40, 129 - $i * 2))
+            Write-U16LE $packet 34 129
             Write-U16LE $packet 36 100
             Write-U16LE $packet 38 100
 

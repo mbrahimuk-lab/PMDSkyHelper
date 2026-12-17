@@ -12,10 +12,7 @@ struct SkySavedPartyMember: Hashable, Identifiable {
     var id: Int { slot }
 
     var dexID: Int {
-        if speciesID > 600 && speciesID <= 1154 {
-            return speciesID - 600
-        }
-        return speciesID
+        SkySpeciesID.toNationalDex(speciesID)
     }
 }
 
