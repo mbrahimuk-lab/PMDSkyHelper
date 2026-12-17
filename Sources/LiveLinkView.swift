@@ -579,6 +579,7 @@ private struct DungeonMiniMapView: View {
     let context: SkyLiveContext
     let frameCount: UInt32?
     let badge: LiveSignalBadge
+    let liveMap: SkyLiveMinimap?
 
     var body: some View {
         let palette = DungeonBiomePalette.forDungeon(name: context.name, id: context.dungeonID)
@@ -587,7 +588,11 @@ private struct DungeonMiniMapView: View {
                 .fill(palette.backdrop)
 
             Canvas { gc, size in
-                drawDungeonSchematic(gc: gc, size: size, palette: palette)
+                if let liveMap {
+                    drawLiveMinimap(gc: gc, size: size, palette: palette, map: liveMap)
+                } else {
+                    drawDungeonSchematic(gc: gc, size: size, palette: palette)
+                }
             }
             .clipShape(RoundedRectangle(cornerRadius: 10))
 
@@ -643,9 +648,9 @@ private struct DungeonMiniMapView: View {
 
                     Spacer()
 
-                    Text("Schematic · live map in PMD2")
+                    Text(liveMap != nil ? "Live 56×32 RAM map" : "Schematic · live map in PMD2")
                         .font(.system(size: 9, weight: .medium))
-                        .foregroundColor(.white.opacity(0.75))
+                        .foregroundColor(.white.opacity(0.8))
                         .padding(.horizontal, 6)
                         .padding(.vertical, 4)
                         .background(Color.black.opacity(0.58), in: RoundedRectangle(cornerRadius: 6))
@@ -660,6 +665,58 @@ private struct DungeonMiniMapView: View {
         )
         .accessibilityElement(children: .combine)
         .accessibilityLabel("\(context.name), \(context.floorLabel), \(badge.label)")
+    }
+
+    private func drawLiveMinimap(gc: GraphicsContext, size: CGSize, palette: DungeonBiomePalette, map: SkyLiveMinimap) {
+        let padX: CGFloat = 10
+        let padTop: CGFloat = 40
+        let padBottom: CGFloat = 28
+        let usableW = max(size.width - padX * 2, 56)
+        let usableH = max(size.height - padTop - padBottom, 32)
+        let cell = min(usableW / CGFloat(SkyLiveMinimap.width), usableH / CGFloat(SkyLiveMinimap.height))
+        let mapW = cell * CGFloat(SkyLiveMinimap.width)
+        let mapH = cell * CGFloat(SkyLiveMinimap.height)
+        let originX = (size.width - mapW) * 0.5
+        let originY = padTop + (usableH - mapH) * 0.5
+
+        let frameRect = CGRect(x: originX - 2, y: originY - 2, width: mapW + 4, height: mapH + 4)
+        gc.stroke(Path(roundedRect: frameRect, cornerRadius: 3), with: .color(.white.opacity(0.08)), lineWidth: 0.7)
+
+        for y in 0..<SkyLiveMinimap.height {
+            for x in 0..<SkyLiveMinimap.width {
+                if map.isExplored(x: x, y: y) {
+                    let rect = CGRect(
+                        x: originX + CGFloat(x) * cell,
+                        y: originY + CGFloat(y) * cell,
+                        width: max(cell - 0.3, 1.0),
+                        height: max(cell - 0.3, 1.0)
+                    )
+                    gc.fill(Path(rect), with: .color(palette.floorTile.opacity(0.92)))
+                }
+            }
+        }
+
+        if let sx = map.stairsX, let sy = map.stairsY {
+            let sSize = max(cell * 1.9, 6.0)
+            let cx = originX + (CGFloat(sx) + 0.5) * cell
+            let cy = originY + (CGFloat(sy) + 0.5) * cell
+            let sRect = CGRect(x: cx - sSize * 0.5, y: cy - sSize * 0.5, width: sSize, height: sSize)
+            gc.fill(Path(sRect), with: .color(.cyan))
+            gc.stroke(Path(sRect), with: .color(.white), lineWidth: 1.0)
+        }
+
+        if let px = map.playerX, let py = map.playerY {
+            let cx = originX + (CGFloat(px) + 0.5) * cell
+            let cy = originY + (CGFloat(py) + 0.5) * cell
+            let r = max(cell * 1.2, 4.0)
+            var arrow = Path()
+            arrow.move(to: CGPoint(x: cx, y: cy - r))
+            arrow.addLine(to: CGPoint(x: cx + r * 0.9, y: cy + r * 0.85))
+            arrow.addLine(to: CGPoint(x: cx - r * 0.9, y: cy + r * 0.85))
+            arrow.closeSubpath()
+            gc.fill(arrow, with: .color(.yellow))
+            gc.stroke(arrow, with: .color(.black.opacity(0.85)), lineWidth: 0.8)
+        }
     }
 
     private func seededUnit(_ salt: UInt64) -> CGFloat {
@@ -974,15 +1031,15 @@ struct LiveLinkView: View {
         }
     }
 
-    private var activeDisplayState: (dungeonID: Int, floor: Int, frame: UInt32?, badge: LiveSignalBadge)? {
+    private var activeDisplayState: (dungeonID: Int, floor: Int, frame: UInt32?, badge: LiveSignalBadge, liveParty: [SkyLivePartyMember], liveMap: SkyLiveMinimap?)? {
         if let live = receiver.packet {
-            return (live.dungeon, live.floor, live.frame, .live)
+            return (live.dungeon, live.floor, live.frame, .live, live.party, live.minimap)
         }
         if let last = receiver.lastSnapshot {
-            return (last.dungeon, last.floor, last.frame, .lastSeen)
+            return (last.dungeon, last.floor, last.frame, .lastSeen, last.party, last.minimap)
         }
         if previewEnabled {
-            return (previewDungeonID, previewFloor, nil, .preview)
+            return (previewDungeonID, previewFloor, nil, .preview, [], nil)
         }
         return nil
     }
@@ -996,7 +1053,7 @@ struct LiveLinkView: View {
         VStack(alignment: .leading, spacing: 12) {
             headerSection(t: t)
             phoneAddressBar(t: t)
-            partySection(t: t)
+            partySection(t: t, liveParty: activeDisplayState?.liveParty ?? [])
 
             if previewEnabled && receiver.displayPacket == nil {
                 previewControlsBar(t: t)
@@ -1004,12 +1061,20 @@ struct LiveLinkView: View {
 
             if let display = activeDisplayState {
                 let ctx = SkyLiveContext.resolve(dungeonID: display.dungeonID, floor: display.floor)
-                let partyEntries = partySlots.map(\.entry)
+                let partyEntries: [BundledPokemonEntry] = {
+                    if !display.liveParty.isEmpty {
+                        return display.liveParty.compactMap { member in
+                            PMDWikiDatabase.pokedex.first { $0.id == member.dexID }
+                        }
+                    }
+                    return partySlots.map(\.entry)
+                }()
 
                 DungeonMiniMapView(
                     context: ctx,
                     frameCount: display.frame,
-                    badge: display.badge
+                    badge: display.badge,
+                    liveMap: display.liveMap
                 )
 
                 if let maxFloor = ctx.maxFloor, maxFloor > 0 {
@@ -1198,7 +1263,7 @@ struct LiveLinkView: View {
     }
 
     @ViewBuilder
-    private func partySection(t: PMDAppTheme) -> some View {
+    private func partySection(t: PMDAppTheme, liveParty: [SkyLivePartyMember]) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack {
                 Label(teamName, systemImage: "person.3.fill")
@@ -1206,17 +1271,78 @@ struct LiveLinkView: View {
                     .foregroundColor(t.accent)
                     .lineLimit(1)
                 Spacer()
-                Text("Synced · live HP in PMD2")
-                    .font(.system(size: 10))
-                    .foregroundColor(t.secondaryText)
-                Button("+ Recruits") {
-                    showingRecruitPicker = true
+                if !liveParty.isEmpty {
+                    Text("Live PMD2 RAM")
+                        .font(.system(size: 10, weight: .bold))
+                        .foregroundColor(.green)
+                } else {
+                    Text("Synced · live HP in PMD2")
+                        .font(.system(size: 10))
+                        .foregroundColor(t.secondaryText)
+                    Button("+ Recruits") {
+                        showingRecruitPicker = true
+                    }
+                    .font(.caption2.bold())
+                    .buttonStyle(.bordered)
+                    .controlSize(.mini)
                 }
-                .font(.caption2.bold())
-                .buttonStyle(.bordered)
-                .controlSize(.mini)
             }
 
+            if !liveParty.isEmpty {
+                HStack(spacing: 8) {
+                    ForEach(liveParty) { member in
+                        let dex = PMDWikiDatabase.pokedex.first { $0.id == member.dexID }
+                        let hpRatio = member.maxHP > 0 ? min(max(Double(member.hp) / Double(member.maxHP), 0), 1) : 0
+                        let hpColor: Color = member.isFainted ? .red : (hpRatio > 0.5 ? .green : (hpRatio > 0.25 ? .yellow : .red))
+                        Button {
+                            if let dex { activeWikiTarget = .pokemon(dex) }
+                        } label: {
+                            VStack(spacing: 4) {
+                                ZStack(alignment: .topLeading) {
+                                    CachedPokemonPortrait(dexID: member.dexID, fallbackSymbol: "pawprint.fill", size: 44)
+                                    if member.isLeader {
+                                        Text("L")
+                                            .font(.system(size: 9, weight: .black))
+                                            .foregroundColor(t.inkText)
+                                            .padding(.horizontal, 4)
+                                            .padding(.vertical, 1)
+                                            .background(t.gold, in: Capsule())
+                                            .offset(x: -3, y: -3)
+                                    }
+                                }
+                                Text(dex?.name ?? "#\(member.dexID)")
+                                    .font(.caption2.bold())
+                                    .foregroundColor(t.primaryText)
+                                    .lineLimit(1)
+                                Text("Lv.\(member.level)")
+                                    .font(.system(size: 9, weight: .semibold).monospacedDigit())
+                                    .foregroundColor(t.accent)
+                                ProgressView(value: hpRatio)
+                                    .tint(hpColor)
+                                Text("\(member.hp)/\(member.maxHP) HP")
+                                    .font(.system(size: 9, weight: .bold).monospacedDigit())
+                                    .foregroundColor(hpColor)
+                                    .lineLimit(1)
+                                if member.isLeader && member.maxBelly > 0 {
+                                    Text("Belly \(member.belly)/\(member.maxBelly)")
+                                        .font(.system(size: 8, weight: .medium).monospacedDigit())
+                                        .foregroundColor(member.belly <= 15 ? .orange : t.secondaryText)
+                                        .lineLimit(1)
+                                }
+                            }
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 6)
+                            .padding(.horizontal, 4)
+                            .background(t.background.opacity(0.45), in: RoundedRectangle(cornerRadius: 8))
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 8)
+                                    .stroke(member.isLeader ? t.gold.opacity(0.75) : t.cardBorder.opacity(0.35), lineWidth: 1)
+                            )
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+            } else {
             HStack(spacing: 8) {
                 ForEach(Array(partySlots.enumerated()), id: \.element.entry.id) { idx, slot in
                     Button {
@@ -1227,7 +1353,7 @@ struct LiveLinkView: View {
                                 CachedPokemonPortrait(dexID: slot.entry.id, fallbackSymbol: "pawprint.fill", size: 46)
                                 Text(slot.role)
                                     .font(.system(size: 9, weight: .black))
-                                    .foregroundColor(.black)
+                                    .foregroundColor(t.inkText)
                                     .padding(.horizontal, 4)
                                     .padding(.vertical, 1)
                                     .background(idx == 0 ? t.gold : (idx == 1 ? t.accent : Color.white.opacity(0.85)), in: Capsule())
@@ -1253,6 +1379,7 @@ struct LiveLinkView: View {
                     }
                     .buttonStyle(.plain)
                 }
+            }
             }
         }
     }

@@ -1,10 +1,11 @@
 import SwiftUI
 
 enum CompanionToolMode: String, CaseIterable, Identifiable {
-    case recruitCalc = "Recruit Rate"
+    case recruitCalc = "Recruit"
     case gummiCalc = "Gummi IQ"
-    case mailDecoder = "Code Decoder"
-    case floorTracker = "Run Checklist"
+    case mailDecoder = "Decoder"
+    case floorTracker = "Checklist"
+    case wirelessSync = "3DS Sync"
 
     var id: String { rawValue }
 }
@@ -39,6 +40,8 @@ struct PMDToolsView: View {
                         WonderMailDecoderCard(onSaveCode: onSaveCode)
                     case .floorTracker:
                         DungeonChecklistTrackerCard()
+                    case .wirelessSync:
+                        WirelessSyncView()
                     }
                 }
                 .padding(.horizontal)

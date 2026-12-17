@@ -16,7 +16,8 @@ precondition((try? PMDCrypto.convertSOSToAOK(sosInput: request, region: .usa)) =
 
 let fixture = Data([80,77,68,49,88,2,0,0,1,3])
 let parsed = SkyPacket(fixture)!
-precondition(parsed.frame == 600 && parsed.dungeon == 1 && parsed.floor == 3)
+precondition(parsed.version == 1 && parsed.frame == 600 && parsed.dungeon == 1 && parsed.floor == 3)
+precondition(parsed.party.isEmpty && parsed.minimap == nil)
 precondition(SkyPacket(fixture.dropLast()) == nil)
 precondition(SkyPacket(fixture + Data([0])) == nil)
 for (index, value) in [(0,0),(8,0),(8,105),(8,173),(8,213),(9,0),(9,100)] {
@@ -24,6 +25,38 @@ for (index, value) in [(0,0),(8,0),(8,105),(8,173),(8,213),(9,0),(9,100)] {
     bad[index] = UInt8(value)
     precondition(SkyPacket(bad) == nil)
 }
+
+// PMD2 extended telemetry fixture (288 bytes: header + 2 party slots + 56x32 minimap bitfield).
+var pmd2 = Data(repeating: 0, count: 288)
+pmd2[0] = 80; pmd2[1] = 77; pmd2[2] = 68; pmd2[3] = 50 // "PMD2"
+pmd2[4] = 0xE4; pmd2[5] = 0x04 // frame = 1252
+pmd2[8] = 1   // Beach Cave
+pmd2[9] = 3   // B3F
+pmd2[10] = 0x07 // hasParty | hasMinimap | stairsVisible
+pmd2[11] = 2  // 2 party members
+pmd2[12] = 14; pmd2[13] = 10 // player (14, 10)
+pmd2[14] = 42; pmd2[15] = 20 // stairs (42, 20)
+// Slot 0: Pikachu (#25), Lv 18, leader, HP 52/64, Belly 82/100
+pmd2[16] = 25; pmd2[17] = 0; pmd2[18] = 18; pmd2[19] = 1
+pmd2[20] = 52; pmd2[21] = 0; pmd2[22] = 64; pmd2[23] = 0
+pmd2[24] = 82; pmd2[25] = 0; pmd2[26] = 100; pmd2[27] = 0
+// Slot 1: Female Riolu (600 + 447 = 1047 = 0x0417), Lv 17, HP 48/60, Belly 100/100
+pmd2[28] = 0x17; pmd2[29] = 0x04; pmd2[30] = 17; pmd2[31] = 0
+pmd2[32] = 48; pmd2[33] = 0; pmd2[34] = 60; pmd2[35] = 0
+pmd2[36] = 100; pmd2[37] = 0; pmd2[38] = 100; pmd2[39] = 0
+// Mark tile (14, 10) explored in bitfield
+let bitIdx = 10 * 56 + 14
+pmd2[64 + (bitIdx >> 3)] |= UInt8(1) << (bitIdx & 7)
+let parsed2 = SkyPacket(pmd2)!
+precondition(parsed2.version == 2 && parsed2.frame == 1252 && parsed2.dungeon == 1 && parsed2.floor == 3)
+precondition(parsed2.party.count == 2)
+precondition(parsed2.party[0].dexID == 25 && parsed2.party[0].isLeader && parsed2.party[0].hp == 52 && parsed2.party[0].belly == 82)
+precondition(parsed2.party[1].dexID == 447 && !parsed2.party[1].isLeader && parsed2.party[1].hp == 48)
+precondition(parsed2.minimap?.isExplored(x: 14, y: 10) == true && parsed2.minimap?.isExplored(x: 0, y: 0) == false)
+precondition(parsed2.minimap?.playerX == 14 && parsed2.minimap?.stairsX == 42)
+precondition(SkyPacket(pmd2.dropLast()) == nil)
+var badCount = pmd2; badCount[11] = 5; precondition(SkyPacket(badCount) == nil)
+var badCoord = pmd2; badCoord[12] = 56; precondition(SkyPacket(badCoord) == nil)
 
 // Independently generated with the public-domain wm.js implementation.
 for (region, seed, expected) in [
@@ -40,4 +73,21 @@ for (region, seed, expected) in [
     precondition(decoded.floor == 2 && decoded.rewardItemName == "Golden Seed" && decoded.targetName == "Pikachu")
     if case .success = PMDCrypto.decodeWonderMailS("X" + String(expected.dropFirst())) { fatalError("Bad CRC") }
 }
-print("::notice::Four independent WMS vectors and PMD1 tests passed")
+// Synthetic Explorers of Sky 128 KiB .sav checksum & party parser test
+var sav = Data(repeating: 0, count: SkySaveParser.expectedSize)
+let teamBytes = Array("Pokepals".utf8)
+for (idx, b) in teamBytes.enumerated() { sav[0x994E + idx] = b }
+sav[0x8B70] = 12 // 12 adventures
+// Write Primary & Backup checksums
+let pBytes = Array(sav)
+let pSum = SkySaveParser.calculateChecksum(pBytes, start: SkySaveParser.primaryStart, end: SkySaveParser.primaryEnd)
+for i in 0..<4 { sav[i] = UInt8((pSum >> (8 * i)) & 0xFF) }
+for i in 0..<(SkySaveParser.primaryEnd - 4) { sav[SkySaveParser.backupStart + 4 + i] = sav[4 + i] }
+let bSum = SkySaveParser.calculateChecksum(Array(sav), start: SkySaveParser.backupStart, end: SkySaveParser.backupEnd)
+for i in 0..<4 { sav[SkySaveParser.backupStart + i] = UInt8((bSum >> (8 * i)) & 0xFF) }
+let parsedSav = SkySaveParser.parse(sav)!
+precondition(parsedSav.primaryChecksumValid && parsedSav.backupChecksumValid)
+precondition(parsedSav.teamName == "Pokepals" && parsedSav.adventures == 12)
+precondition(SkySaveParser.parse(sav.dropLast()) == nil)
+
+print("::notice::Four independent WMS vectors, PMD1/PMD2, and SkySaveParser tests passed")
