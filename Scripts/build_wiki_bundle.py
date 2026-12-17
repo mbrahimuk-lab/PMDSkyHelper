@@ -1,9 +1,6 @@
-﻿import json, urllib.request, concurrent.futures, os
-
+import json, urllib.request, concurrent.futures, os
 
 os.makedirs("Sources", exist_ok=True)
-
-# 1. Fetch all 493 Gen 1-4 Pokemon
 print("Fetching 493 Pokemon dataset...")
 pokemon_list = []
 
@@ -22,7 +19,6 @@ def fetch_poke(dex_id):
     name = fixes.get(name, name)
     types = [t["type"]["name"].capitalize() for t in sorted(data["types"], key=lambda x: x["slot"])]
     stats = {s["stat"]["name"]: s["base_stat"] for s in data["stats"]}
-
     t1 = types[0]
     iq_map = {
         "Electric": "D", "Grass": "H", "Fire": "C", "Water": "E",
@@ -31,7 +27,6 @@ def fetch_poke(dex_id):
         "Ice": "B", "Normal": "G", "Bug": "D", "Poison": "F", "Flying": "D"
     }
     iq_group = iq_map.get(t1, "A")
-
     secret_slab_legends = {150, 151, 243, 244, 245, 249, 250, 251, 380, 381, 385, 386, 491}
     base_rate = 8.2
     recruit_note = "Standard dungeon recruitment when defeated adjacent to the team leader."
@@ -47,20 +42,12 @@ def fetch_poke(dex_id):
     elif dex_id == 493:
         base_rate = 0.0
         recruit_note = "Not normally obtainable in Explorers of Sky without Wonder Mail S or ROM patches."
-
     return {
-        "id": dex_id,
-        "name": name,
-        "types": types,
-        "iqGroup": iq_group,
-        "hp": stats.get("hp", 50),
-        "atk": stats.get("attack", 50),
-        "def": stats.get("defense", 50),
-        "spAtk": stats.get("special-attack", 50),
-        "spDef": stats.get("special-defense", 50),
-        "spd": stats.get("speed", 50),
-        "baseRecruitRate": base_rate,
-        "recruitNote": recruit_note
+        "id": dex_id, "name": name, "types": types, "iqGroup": iq_group,
+        "hp": stats.get("hp", 50), "atk": stats.get("attack", 50), "def": stats.get("defense", 50),
+        "spAtk": stats.get("special-attack", 50), "spDef": stats.get("special-defense", 50),
+        "spd": stats.get("speed", 50), "baseRecruitRate": base_rate,
+        "recruitNote": recruit_note, "dataSource": "pokeapi-gen1-4", "isFallback": False
     }
 
 with concurrent.futures.ThreadPoolExecutor(max_workers=24) as ex:
@@ -68,13 +55,16 @@ with concurrent.futures.ThreadPoolExecutor(max_workers=24) as ex:
     for fut in concurrent.futures.as_completed(futures):
         try:
             pokemon_list.append(fut.result())
-        except Exception:
+        except Exception as exc:
             did = futures[fut]
+            print(f"Warning: failed to fetch dex #{did}: {exc}")
             pokemon_list.append({
                 "id": did, "name": f"Pokemon #{did}", "types": ["Normal"],
                 "iqGroup": "A", "hp": 60, "atk": 60, "def": 60,
                 "spAtk": 60, "spDef": 60, "spd": 60,
-                "baseRecruitRate": 8.0, "recruitNote": "Standard dungeon recruitment."
+                "baseRecruitRate": 8.0,
+                "recruitNote": "Fallback placeholder entry (PokeAPI fetch failed; unverified for Explorers of Sky).",
+                "dataSource": "fallback", "isFallback": True
             })
 
 pokemon_list.sort(key=lambda x: x["id"])
