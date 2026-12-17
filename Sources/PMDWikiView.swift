@@ -377,6 +377,7 @@ struct PMDWikiView: View {
     @State private var pokedexFilter: PokedexFilter = .all
     @State private var isGridView: Bool = true
     @State private var navPath: [WikiArticleTarget] = []
+    @State private var showingItemImporter = false
     @AppStorage("pmdRoadmapCompleted") private var completedStepsRaw: String = ""
 
     private var completedSteps: Set<String> {
@@ -409,6 +410,14 @@ struct PMDWikiView: View {
             .navigationDestination(for: WikiArticleTarget.self) { target in
                 WikiArticleDetailView(target: target) { nextTarget in
                     navPath.append(nextTarget)
+                }
+            }
+            .sheet(isPresented: $showingItemImporter) {
+                SkyDocumentPicker { url in
+                    gameItems.importAndReport(url)
+                    showingItemImporter = false
+                } onCancel: {
+                    showingItemImporter = false
                 }
             }
         }
@@ -631,7 +640,9 @@ struct PMDWikiView: View {
 
     @ViewBuilder
     private func itemsListSection(t: PMDAppTheme) -> some View {
-        ItemImportButton(library: gameItems)
+        ItemImportButton(library: gameItems) {
+            showingItemImporter = true
+        }
         ForEach(filteredItems) { item in
             Button {
                 navPath.append(.item(item))

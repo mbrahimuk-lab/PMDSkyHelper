@@ -23,6 +23,8 @@ jobs:
           python3 -m pip install --break-system-packages pillow
           python3 Scripts/generate_icon.py
           python3 Scripts/build_wiki_bundle.py
+          test -s Assets.xcassets/AppIcon.appiconset/AppIcon-1024.png
+          test -s Sources/pmd_pokedex_493.json
 
       - name: Install XcodeGen
         run: brew install xcodegen

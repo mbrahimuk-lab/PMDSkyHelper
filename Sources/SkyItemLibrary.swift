@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 import UniformTypeIdentifiers
 
 private struct SkyLibrary: Decodable {
@@ -14,6 +15,8 @@ private struct SkyLibrary: Decodable {
 final class SkyItemLibrary: ObservableObject {
     static let shared = SkyItemLibrary()
     @Published private(set) var entries: [WikiItemEntry] = []
+    @Published private(set) var statusMessage: String?
+    @Published private(set) var statusIsError: Bool = false
     private var sprites: [String: UIImage] = [:]
     private var keys: [String: String] = [:]
     private let location = FileManager.default.urls(for: .applicationSupportDirectory,
@@ -27,10 +30,37 @@ final class SkyItemLibrary: ObservableObject {
         sprites[keys[key] ?? key]
     }
 
+    func importAndReport(_ url: URL) {
+        do {
+            try importFile(url)
+            statusIsError = false
+            statusMessage = "Imported \(entries.count) items and \(sprites.count) sprites offline."
+        } catch {
+            statusIsError = true
+            statusMessage = "Couldn’t import \(url.lastPathComponent): \(error.localizedDescription)"
+        }
+    }
+
+    private func readFileData(from url: URL) throws -> Data {
+        do {
+            return try Data(contentsOf: url)
+        } catch {
+            var coordError: NSError?
+            var readResult: Result<Data, Error>?
+            let coordinator = NSFileCoordinator()
+            coordinator.coordinate(readingItemAt: url, options: .withoutChanges, error: &coordError) { coordURL in
+                readResult = Result { try Data(contentsOf: coordURL) }
+            }
+            if let coordError { throw coordError }
+            if let readResult { return try readResult.get() }
+            throw error
+        }
+    }
+
     func importFile(_ url: URL) throws {
         let access = url.startAccessingSecurityScopedResource()
         defer { if access { url.stopAccessingSecurityScopedResource() } }
-        let data = try Data(contentsOf: url)
+        let data = try readFileData(from: url)
         guard data.count <= 2_000_000 else {
             throw NSError(domain: "SkyItemLibrary", code: 1,
                 userInfo: [NSLocalizedDescriptionKey: "File is too large (\(data.count) bytes)."])
@@ -87,39 +117,66 @@ final class SkyItemLibrary: ObservableObject {
     }
 }
 
-struct ItemImportButton: View {
-    @ObservedObject var library: SkyItemLibrary
-    @State private var choosing = false
-    @State private var errorMessage: String?
+struct SkyDocumentPicker: UIViewControllerRepresentable {
+    let onPick: (URL) -> Void
+    let onCancel: () -> Void
 
-    var body: some View {
-        Button { choosing = true } label: {
-            Label(library.entries.isEmpty ? "Import Sky items from Files" :
-                "\(library.entries.count) game items offline · Replace", systemImage: "square.and.arrow.down")
+    func makeCoordinator() -> Coordinator {
+        Coordinator(onPick: onPick, onCancel: onCancel)
+    }
+
+    func makeUIViewController(context: Context) -> UIDocumentPickerViewController {
+        let picker = UIDocumentPickerViewController(
+            forOpeningContentTypes: [.json, .plainText, .data],
+            asCopy: true
+        )
+        picker.allowsMultipleSelection = false
+        picker.delegate = context.coordinator
+        return picker
+    }
+
+    func updateUIViewController(_ uiViewController: UIDocumentPickerViewController, context: Context) {}
+
+    final class Coordinator: NSObject, UIDocumentPickerDelegate {
+        let onPick: (URL) -> Void
+        let onCancel: () -> Void
+
+        init(onPick: @escaping (URL) -> Void, onCancel: @escaping () -> Void) {
+            self.onPick = onPick
+            self.onCancel = onCancel
         }
-        .fileImporter(isPresented: $choosing, allowedContentTypes: [.json]) { result in
-            switch result {
-            case .failure(let error):
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
-                    errorMessage = error.localizedDescription
-                }
-            case .success(let url):
-                do {
-                    try library.importFile(url)
-                } catch {
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
-                        errorMessage = error.localizedDescription
-                    }
-                }
+
+        func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) {
+            if let url = urls.first {
+                onPick(url)
+            } else {
+                onCancel()
             }
         }
-        .alert("Couldn’t import items", isPresented: Binding(
-            get: { errorMessage != nil },
-            set: { if !$0 { errorMessage = nil } }
-        )) {
-            Button("OK", role: .cancel) { errorMessage = nil }
-        } message: {
-            Text(errorMessage ?? "Choose Sky-Items-C2SP.json in Files.")
+
+        func documentPickerWasCancelled(_ controller: UIDocumentPickerViewController) {
+            onCancel()
+        }
+    }
+}
+
+struct ItemImportButton: View {
+    @ObservedObject var library: SkyItemLibrary
+    let onImportTap: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Button(action: onImportTap) {
+                Label(library.entries.isEmpty ? "Import Sky items from Files" :
+                    "\(library.entries.count) game items offline · Replace", systemImage: "square.and.arrow.down")
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            if let msg = library.statusMessage {
+                Text(msg)
+                    .font(.caption)
+                    .foregroundColor(library.statusIsError ? .red : .green)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
         }
     }
 }
