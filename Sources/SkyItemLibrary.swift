@@ -30,25 +30,46 @@ final class SkyItemLibrary: ObservableObject {
     func importFile(_ url: URL) throws {
         let access = url.startAccessingSecurityScopedResource()
         defer { if access { url.stopAccessingSecurityScopedResource() } }
-        guard let size = try url.resourceValues(forKeys: [.fileSizeKey]).fileSize,
-              size <= 2_000_000 else { throw CocoaError(.fileReadTooLarge) }
-        try load(Data(contentsOf: url), persist: true)
+        let data = try Data(contentsOf: url)
+        guard data.count <= 2_000_000 else {
+            throw NSError(domain: "SkyItemLibrary", code: 1,
+                userInfo: [NSLocalizedDescriptionKey: "File is too large (\(data.count) bytes)."])
+        }
+        try load(data, persist: true)
     }
 
     private func load(_ data: Data, persist: Bool) throws {
         let pack = try JSONDecoder().decode(SkyLibrary.self, from: data)
         guard !pack.items.isEmpty, pack.items.count <= 1400,
               Set(pack.items.map(\.id)).count == pack.items.count,
-              pack.icons.count <= 1024 else { throw CocoaError(.fileReadCorruptFile) }
+              pack.icons.count <= 1024 else {
+            throw NSError(domain: "SkyItemLibrary", code: 2,
+                userInfo: [NSLocalizedDescriptionKey: "Invalid item or icon count (\(pack.items.count) items, \(pack.icons.count) icons)."])
+        }
         var images = [String: UIImage]()
         for (key, bytes) in pack.icons {
-            guard bytes.count <= 4096, let image = UIImage(data: bytes),
-                  image.size == CGSize(width: 16, height: 16) else { throw CocoaError(.fileReadCorruptFile) }
+            guard bytes.count <= 4096, let image = UIImage(data: bytes) else {
+                throw NSError(domain: "SkyItemLibrary", code: 3,
+                    userInfo: [NSLocalizedDescriptionKey: "Icon '\(key)' could not be decoded (\(bytes.count) bytes)."])
+            }
+            let w = image.cgImage?.width ?? Int(image.size.width)
+            let h = image.cgImage?.height ?? Int(image.size.height)
+            guard w == 16 && h == 16 else {
+                throw NSError(domain: "SkyItemLibrary", code: 4,
+                    userInfo: [NSLocalizedDescriptionKey: "Icon '\(key)' has unexpected size \(w)x\(h)."])
+            }
             images[key] = image
         }
         var aliases = [String: String]()
         let articles = try pack.items.map { row -> WikiItemEntry in
-            guard images[row.icon] != nil, (1...1399).contains(row.id) else { throw CocoaError(.fileReadCorruptFile) }
+            guard images[row.icon] != nil else {
+                throw NSError(domain: "SkyItemLibrary", code: 5,
+                    userInfo: [NSLocalizedDescriptionKey: "Item '\(row.name)' references missing icon '\(row.icon)'."])
+            }
+            guard (0...1399).contains(row.id) else {
+                throw NSError(domain: "SkyItemLibrary", code: 6,
+                    userInfo: [NSLocalizedDescriptionKey: "Item '\(row.name)' has out-of-range id \(row.id)."])
+            }
             aliases[row.name.lowercased().replacingOccurrences(of: " ", with: "_")] = row.icon
             return WikiItemEntry(id: "sky-\(row.id)", name: row.name, spriteKey: row.icon,
                 category: "\(row.category) · #\(row.id)", buyPrice: "\(row.buy) Poké",
@@ -69,7 +90,7 @@ final class SkyItemLibrary: ObservableObject {
 struct ItemImportButton: View {
     @ObservedObject var library: SkyItemLibrary
     @State private var choosing = false
-    @State private var failed = false
+    @State private var errorMessage: String?
 
     var body: some View {
         Button { choosing = true } label: {
@@ -77,11 +98,28 @@ struct ItemImportButton: View {
                 "\(library.entries.count) game items offline · Replace", systemImage: "square.and.arrow.down")
         }
         .fileImporter(isPresented: $choosing, allowedContentTypes: [.json]) { result in
-            guard case .success(let url) = result else { return }
-            do { try library.importFile(url) } catch { failed = true }
+            switch result {
+            case .failure(let error):
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
+                    errorMessage = error.localizedDescription
+                }
+            case .success(let url):
+                do {
+                    try library.importFile(url)
+                } catch {
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
+                        errorMessage = error.localizedDescription
+                    }
+                }
+            }
         }
-        .alert("Couldn’t import items", isPresented: $failed) {
-            Button("OK", role: .cancel) {}
-        } message: { Text("Choose Sky-Items-C2SP.json in Files.") }
+        .alert("Couldn’t import items", isPresented: Binding(
+            get: { errorMessage != nil },
+            set: { if !$0 { errorMessage = nil } }
+        )) {
+            Button("OK", role: .cancel) { errorMessage = nil }
+        } message: {
+            Text(errorMessage ?? "Choose Sky-Items-C2SP.json in Files.")
+        }
     }
 }
